@@ -1,0 +1,386 @@
+# Connect by Snash - Application Configuration
+# Enterprise-grade AI platform configuration
+
+# ===== APPLICATION SETTINGS =====
+app:
+  name: "Connect by Snash"
+  version: "1.0.0"
+  description: "Enterprise AI Platform with Multi-Agent Orchestration"
+  environment: "development"  # development, staging, production
+  debug: true
+  host: "0.0.0.0"
+  port: 5000
+  secret_key: "${SECRET_KEY:-your-super-secret-key-change-in-production}"
+  timezone: "UTC"
+  max_content_length: 16777216  # 16MB
+
+# ===== DATABASE CONFIGURATION =====
+database:
+  # Primary Database (PostgreSQL)
+  primary:
+    driver: "postgresql"
+    host: "${DB_HOST:-localhost}"
+    port: "${DB_PORT:-5432}"
+    name: "${DB_NAME:-connect_by_snash}"
+    username: "${DB_USER:-postgres}"
+    password: "${DB_PASSWORD:-password}"
+    pool_size: 20
+    max_overflow: 30
+    pool_timeout: 30
+    pool_recycle: 3600
+    echo: false
+    
+  # Redis Cache
+  redis:
+    host: "${REDIS_HOST:-localhost}"
+    port: "${REDIS_PORT:-6379}"
+    db: "${REDIS_DB:-0}"
+    password: "${REDIS_PASSWORD:-}"
+    decode_responses: true
+    socket_timeout: 5
+    socket_connect_timeout: 5
+    retry_on_timeout: true
+    max_connections: 50
+
+# ===== SECURITY CONFIGURATION =====
+security:
+  # JWT Settings
+  jwt:
+    secret_key: "${JWT_SECRET_KEY:-your-jwt-secret-key}"
+    algorithm: "HS256"
+    access_token_expire_minutes: 30
+    refresh_token_expire_days: 7
+    
+  # Password Policy
+  password:
+    min_length: 8
+    require_uppercase: true
+    require_lowercase: true
+    require_numbers: true
+    require_special_chars: true
+    max_attempts: 5
+    lockout_duration_minutes: 15
+    
+  # Rate Limiting
+  rate_limiting:
+    enabled: true
+    default_limit: "100 per hour"
+    login_limit: "5 per minute"
+    api_limit: "1000 per hour"
+    
+  # CORS Settings
+  cors:
+    origins: ["http://localhost:3000", "http://127.0.0.1:3000"]
+    methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"]
+    allow_headers: ["Content-Type", "Authorization"]
+    
+  # Encryption
+  encryption:
+    key: "${ENCRYPTION_KEY:-your-encryption-key-32-chars-long}"
+    algorithm: "AES-256-GCM"
+
+# ===== AI & ML CONFIGURATION =====
+ai:
+  # OpenAI Configuration
+  openai:
+    api_key: "${OPENAI_API_KEY:-}"
+    model: "gpt-4-turbo-preview"
+    max_tokens: 4096
+    temperature: 0.7
+    timeout: 30
+    
+  # Anthropic Configuration
+  anthropic:
+    api_key: "${ANTHROPIC_API_KEY:-}"
+    model: "claude-3-sonnet-20240229"
+    max_tokens: 4096
+    temperature: 0.7
+    timeout: 30
+    
+  # Local Models
+  local_models:
+    enabled: false
+    model_path: "./models"
+    device: "cpu"  # cpu, cuda, mps
+    
+  # Vector Database
+  vector_db:
+    provider: "chroma"  # chroma, pinecone, weaviate
+    collection_name: "connect_by_snash"
+    embedding_model: "sentence-transformers/all-MiniLM-L6-v2"
+    
+  # RAG Configuration
+  rag:
+    chunk_size: 1000
+    chunk_overlap: 200
+    max_context_length: 8000
+    similarity_threshold: 0.7
+    max_results: 10
+
+# ===== WORKFLOW ENGINE =====
+workflow:
+  max_concurrent_executions: 10
+  execution_timeout_minutes: 60
+  retry_attempts: 3
+  retry_delay_seconds: 5
+  enable_scheduling: true
+  cleanup_completed_after_days: 30
+  
+# ===== AGENT CONFIGURATION =====
+agents:
+  max_concurrent_agents: 5
+  default_timeout_seconds: 300
+  memory_limit_mb: 512
+  enable_learning: true
+  conversation_history_limit: 100
+  
+# ===== MONITORING & METRICS =====
+monitoring:
+  # Prometheus Metrics
+  prometheus:
+    enabled: true
+    port: 9090
+    path: "/metrics"
+    
+  # Health Checks
+  health:
+    enabled: true
+    path: "/health"
+    check_database: true
+    check_redis: true
+    check_external_apis: true
+    
+  # Logging
+  logging:
+    level: "INFO"  # DEBUG, INFO, WARNING, ERROR, CRITICAL
+    format: "json"  # json, text
+    file_path: "./logs/app.log"
+    max_file_size_mb: 100
+    backup_count: 5
+    
+  # Performance
+  performance:
+    enable_profiling: false
+    slow_query_threshold_ms: 1000
+    memory_threshold_mb: 1024
+
+# ===== NOTIFICATION SERVICES =====
+notifications:
+  # Email Configuration
+  email:
+    enabled: true
+    smtp_server: "${SMTP_SERVER:-smtp.gmail.com}"
+    smtp_port: 587
+    username: "${SMTP_USERNAME:-}"
+    password: "${SMTP_PASSWORD:-}"
+    use_tls: true
+    from_address: "${FROM_EMAIL:-noreply@connectbysnash.com}"
+    
+  # SMS Configuration (Twilio)
+  sms:
+    enabled: false
+    account_sid: "${TWILIO_ACCOUNT_SID:-}"
+    auth_token: "${TWILIO_AUTH_TOKEN:-}"
+    from_number: "${TWILIO_FROM_NUMBER:-}"
+    
+  # Slack Integration
+  slack:
+    enabled: false
+    webhook_url: "${SLACK_WEBHOOK_URL:-}"
+    channel: "#alerts"
+    
+  # WebSocket
+  websocket:
+    enabled: true
+    cors_allowed_origins: "*"
+    ping_timeout: 60
+    ping_interval: 25
+
+# ===== INTEGRATION SERVICES =====
+integrations:
+  # External APIs
+  external_apis:
+    timeout: 30
+    retry_attempts: 3
+    retry_delay: 1
+    
+  # Webhooks
+  webhooks:
+    enabled: true
+    secret_key: "${WEBHOOK_SECRET:-your-webhook-secret}"
+    timeout: 10
+    
+  # File Storage
+  file_storage:
+    provider: "local"  # local, s3, azure, gcp
+    local_path: "./uploads"
+    max_file_size_mb: 100
+    allowed_extensions: [".txt", ".pdf", ".docx", ".xlsx", ".csv", ".json"]
+
+# ===== DEPLOYMENT CONFIGURATION =====
+deployment:
+  # Container Settings
+  container:
+    registry: "docker.io"
+    image_name: "connect-by-snash"
+    tag: "latest"
+    
+  # Kubernetes
+  kubernetes:
+    namespace: "connect-by-snash"
+    replicas: 3
+    resources:
+      requests:
+        cpu: "500m"
+        memory: "1Gi"
+      limits:
+        cpu: "2000m"
+        memory: "4Gi"
+        
+  # Health Checks
+  health_checks:
+    liveness_probe:
+      path: "/health"
+      initial_delay_seconds: 30
+      period_seconds: 10
+    readiness_probe:
+      path: "/ready"
+      initial_delay_seconds: 5
+      period_seconds: 5
+
+# ===== DEVELOPMENT SETTINGS =====
+development:
+  # Hot Reload
+  hot_reload: true
+  
+  # Debug Tools
+  debug_toolbar: true
+  
+  # Test Data
+  create_test_data: true
+  
+  # Mock Services
+  mock_external_apis: false
+
+# ===== PRODUCTION SETTINGS =====
+production:
+  # Security
+  force_https: true
+  secure_cookies: true
+  
+  # Performance
+  enable_caching: true
+  cache_timeout: 3600
+  
+  # Monitoring
+  enable_apm: true
+  
+  # Backup
+  auto_backup: true
+  backup_schedule: "0 2 * * *"  # Daily at 2 AM
+
+# ===== FEATURE FLAGS =====
+features:
+  multi_agent_orchestration: true
+  workflow_builder: true
+  visual_editor: true
+  api_integrations: true
+  real_time_collaboration: true
+  advanced_analytics: true
+  custom_plugins: false
+  enterprise_sso: false
+  audit_logging: true
+  data_encryption: true
+
+# ===== LIMITS & QUOTAS =====
+limits:
+  # User Limits
+  max_users: 1000
+  max_workflows_per_user: 50
+  max_agents_per_user: 10
+  
+  # System Limits
+  max_concurrent_workflows: 100
+  max_workflow_execution_time_minutes: 120
+  max_file_upload_size_mb: 100
+  max_api_calls_per_minute: 1000
+  
+  # Storage Limits
+  max_storage_per_user_gb: 10
+  max_total_storage_gb: 1000
+
+# ===== BACKUP & RECOVERY =====
+backup:
+  enabled: true
+  schedule: "0 2 * * *"  # Daily at 2 AM
+  retention_days: 30
+  storage_location: "./backups"
+  encrypt_backups: true
+  
+# ===== COMPLIANCE & AUDIT =====
+compliance:
+  # Audit Logging
+  audit_logging:
+    enabled: true
+    log_all_requests: false
+    log_sensitive_data: false
+    retention_days: 365
+    
+  # Data Privacy
+  data_privacy:
+    enable_gdpr_compliance: true
+    enable_ccpa_compliance: true
+    data_retention_days: 2555  # 7 years
+    
+  # Security Standards
+  security_standards:
+    enforce_mfa: false
+    password_expiry_days: 90
+    session_timeout_minutes: 30
+
+# ===== THIRD-PARTY SERVICES =====
+third_party:
+  # Analytics
+  analytics:
+    google_analytics_id: "${GA_TRACKING_ID:-}"
+    mixpanel_token: "${MIXPANEL_TOKEN:-}"
+    
+  # Error Tracking
+  error_tracking:
+    sentry_dsn: "${SENTRY_DSN:-}"
+    
+  # Payment Processing
+  payments:
+    stripe_public_key: "${STRIPE_PUBLIC_KEY:-}"
+    stripe_secret_key: "${STRIPE_SECRET_KEY:-}"
+    
+  # Social Authentication
+  social_auth:
+    google:
+      client_id: "${GOOGLE_CLIENT_ID:-}"
+      client_secret: "${GOOGLE_CLIENT_SECRET:-}"
+    github:
+      client_id: "${GITHUB_CLIENT_ID:-}"
+      client_secret: "${GITHUB_CLIENT_SECRET:-}"
+    microsoft:
+      client_id: "${MICROSOFT_CLIENT_ID:-}"
+      client_secret: "${MICROSOFT_CLIENT_SECRET:-}"
+
+# ===== CUSTOM EXTENSIONS =====
+extensions:
+  # Plugin System
+  plugins:
+    enabled: true
+    directory: "./plugins"
+    auto_load: true
+    
+  # Custom Integrations
+  custom_integrations:
+    enabled: true
+    directory: "./integrations"
+    
+  # Themes
+  themes:
+    enabled: true
+    default_theme: "default"
+    custom_themes_directory: "./themes"

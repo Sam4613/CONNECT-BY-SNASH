@@ -1,0 +1,925 @@
+{% extends "base.html" %}
+
+{% block title %}Workflows - Connect by Snash{% endblock %}
+
+{% block extra_head %}
+<style>
+    .workflow-card {
+        transition: all 0.3s ease;
+        border: 1px solid #e9ecef;
+        border-radius: 12px;
+        overflow: hidden;
+    }
+    
+    .workflow-card:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 8px 25px rgba(0, 0, 0, 0.1);
+        border-color: #667eea;
+    }
+    
+    [data-bs-theme="dark"] .workflow-card {
+        border-color: rgba(255, 255, 255, 0.1);
+        background: #21262d;
+    }
+    
+    .workflow-status {
+        display: inline-flex;
+        align-items: center;
+        padding: 0.25rem 0.75rem;
+        border-radius: 50px;
+        font-size: 0.8rem;
+        font-weight: 500;
+    }
+    
+    .workflow-status.active {
+        background: rgba(40, 167, 69, 0.1);
+        color: #28a745;
+        border: 1px solid rgba(40, 167, 69, 0.2);
+    }
+    
+    .workflow-status.inactive {
+        background: rgba(108, 117, 125, 0.1);
+        color: #6c757d;
+        border: 1px solid rgba(108, 117, 125, 0.2);
+    }
+    
+    .workflow-status.error {
+        background: rgba(220, 53, 69, 0.1);
+        color: #dc3545;
+        border: 1px solid rgba(220, 53, 69, 0.2);
+    }
+    
+    .workflow-stats {
+        display: flex;
+        gap: 1.5rem;
+        margin: 1rem 0;
+    }
+    
+    .stat-item {
+        text-align: center;
+    }
+    
+    .stat-value {
+        font-size: 1.5rem;
+        font-weight: 700;
+        color: #667eea;
+        display: block;
+    }
+    
+    .stat-label {
+        font-size: 0.8rem;
+        color: #6c757d;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+    }
+    
+    .workflow-actions {
+        display: flex;
+        gap: 0.5rem;
+        opacity: 0;
+        transition: opacity 0.2s ease;
+    }
+    
+    .workflow-card:hover .workflow-actions {
+        opacity: 1;
+    }
+    
+    .workflow-thumbnail {
+        width: 100%;
+        height: 120px;
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        position: relative;
+        overflow: hidden;
+    }
+    
+    .workflow-thumbnail::before {
+        content: '';
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        background: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><circle cx="20" cy="30" r="3" fill="white" opacity="0.3"/><circle cx="50" cy="20" r="3" fill="white" opacity="0.3"/><circle cx="80" cy="40" r="3" fill="white" opacity="0.3"/><circle cx="30" cy="70" r="3" fill="white" opacity="0.3"/><circle cx="70" cy="80" r="3" fill="white" opacity="0.3"/><path d="M20 30 L50 20 M50 20 L80 40 M30 70 L70 80" stroke="white" stroke-width="1" opacity="0.2"/></svg>') center/cover;
+    }
+    
+    .workflow-node-count {
+        position: absolute;
+        top: 10px;
+        right: 10px;
+        background: rgba(255, 255, 255, 0.9);
+        color: #333;
+        padding: 0.25rem 0.5rem;
+        border-radius: 12px;
+        font-size: 0.7rem;
+        font-weight: 600;
+    }
+    
+    .filter-tabs {
+        border-bottom: 1px solid #e9ecef;
+        margin-bottom: 2rem;
+    }
+    
+    [data-bs-theme="dark"] .filter-tabs {
+        border-bottom-color: rgba(255, 255, 255, 0.1);
+    }
+    
+    .filter-tab {
+        padding: 0.75rem 1.5rem;
+        border: none;
+        background: none;
+        color: #6c757d;
+        font-weight: 500;
+        border-bottom: 2px solid transparent;
+        transition: all 0.2s ease;
+    }
+    
+    .filter-tab:hover {
+        color: #667eea;
+    }
+    
+    .filter-tab.active {
+        color: #667eea;
+        border-bottom-color: #667eea;
+    }
+    
+    .search-box {
+        position: relative;
+    }
+    
+    .search-box .form-control {
+        padding-left: 2.5rem;
+        border-radius: 25px;
+        border: 1px solid #e9ecef;
+    }
+    
+    .search-box .search-icon {
+        position: absolute;
+        left: 0.75rem;
+        top: 50%;
+        transform: translateY(-50%);
+        color: #6c757d;
+        z-index: 5;
+    }
+    
+    .workflow-tags {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.25rem;
+        margin-top: 0.5rem;
+    }
+    
+    .workflow-tag {
+        background: rgba(102, 126, 234, 0.1);
+        color: #667eea;
+        padding: 0.125rem 0.5rem;
+        border-radius: 12px;
+        font-size: 0.7rem;
+        font-weight: 500;
+    }
+    
+    .execution-history {
+        font-size: 0.8rem;
+        color: #6c757d;
+    }
+    
+    .execution-dot {
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        display: inline-block;
+        margin-right: 0.25rem;
+    }
+    
+    .execution-dot.success {
+        background: #28a745;
+    }
+    
+    .execution-dot.error {
+        background: #dc3545;
+    }
+    
+    .execution-dot.running {
+        background: #ffc107;
+        animation: pulse 2s infinite;
+    }
+    
+    @keyframes pulse {
+        0% {
+            opacity: 1;
+        }
+        50% {
+            opacity: 0.5;
+        }
+        100% {
+            opacity: 1;
+        }
+    }
+    
+    .empty-state {
+        text-align: center;
+        padding: 4rem 2rem;
+        color: #6c757d;
+    }
+    
+    .empty-state-icon {
+        font-size: 4rem;
+        margin-bottom: 1rem;
+        opacity: 0.3;
+    }
+    
+    .btn-create-workflow {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        border: none;
+        border-radius: 25px;
+        padding: 0.75rem 2rem;
+        font-weight: 600;
+        transition: all 0.3s ease;
+    }
+    
+    .btn-create-workflow:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 8px 25px rgba(102, 126, 234, 0.3);
+    }
+    
+    .workflow-metrics {
+        background: #f8f9fa;
+        border-radius: 8px;
+        padding: 1rem;
+        margin-top: 1rem;
+    }
+    
+    [data-bs-theme="dark"] .workflow-metrics {
+        background: #1a1d20;
+    }
+    
+    .metric-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 0.25rem 0;
+        font-size: 0.8rem;
+    }
+    
+    .metric-label {
+        color: #6c757d;
+    }
+    
+    .metric-value {
+        font-weight: 600;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <!-- Header -->
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h2 class="mb-1">
+                <i class="bi bi-diagram-3 me-2"></i>
+                Workflows
+            </h2>
+            <p class="text-muted mb-0">Manage and monitor your automation workflows</p>
+        </div>
+        
+        <div class="d-flex gap-2">
+            <button class="btn btn-outline-primary" data-bs-toggle="modal" data-bs-target="#importWorkflowModal">
+                <i class="bi bi-upload me-1"></i>
+                Import
+            </button>
+            <a href="{{ url_for('workflows.builder') }}" class="btn btn-create-workflow text-white">
+                <i class="bi bi-plus-circle me-1"></i>
+                Create Workflow
+            </a>
+        </div>
+    </div>
+    
+    <!-- Statistics -->
+    <div class="row mb-4">
+        <div class="col-md-3">
+            <div class="card border-0 bg-primary bg-opacity-10">
+                <div class="card-body text-center">
+                    <div class="stat-value text-primary">{{ workflows|length }}</div>
+                    <div class="stat-label">Total Workflows</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card border-0 bg-success bg-opacity-10">
+                <div class="card-body text-center">
+                    <div class="stat-value text-success">{{ active_count }}</div>
+                    <div class="stat-label">Active</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card border-0 bg-warning bg-opacity-10">
+                <div class="card-body text-center">
+                    <div class="stat-value text-warning">{{ executions_today }}</div>
+                    <div class="stat-label">Executions Today</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card border-0 bg-info bg-opacity-10">
+                <div class="card-body text-center">
+                    <div class="stat-value text-info">{{ success_rate }}%</div>
+                    <div class="stat-label">Success Rate</div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Filters and Search -->
+    <div class="row mb-4">
+        <div class="col-md-8">
+            <div class="filter-tabs d-flex">
+                <button class="filter-tab active" data-filter="all">All Workflows</button>
+                <button class="filter-tab" data-filter="active">Active</button>
+                <button class="filter-tab" data-filter="inactive">Inactive</button>
+                <button class="filter-tab" data-filter="error">Errors</button>
+                <button class="filter-tab" data-filter="recent">Recently Modified</button>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="search-box">
+                <i class="bi bi-search search-icon"></i>
+                <input type="text" class="form-control" id="workflow-search" 
+                       placeholder="Search workflows...">
+            </div>
+        </div>
+    </div>
+    
+    <!-- Workflows Grid -->
+    <div class="row" id="workflows-grid">
+        {% if workflows %}
+            {% for workflow in workflows %}
+            <div class="col-lg-4 col-md-6 mb-4 workflow-item" 
+                 data-status="{{ workflow.status }}" 
+                 data-name="{{ workflow.name.lower() }}" 
+                 data-tags="{{ workflow.tags|join(',') }}">
+                <div class="card workflow-card h-100">
+                    <!-- Thumbnail -->
+                    <div class="workflow-thumbnail">
+                        <div class="workflow-node-count">
+                            <i class="bi bi-boxes me-1"></i>
+                            {{ workflow.node_count }} nodes
+                        </div>
+                    </div>
+                    
+                    <div class="card-body">
+                        <!-- Header -->
+                        <div class="d-flex justify-content-between align-items-start mb-2">
+                            <h5 class="card-title mb-0">{{ workflow.name }}</h5>
+                            <div class="workflow-actions">
+                                <button class="btn btn-sm btn-outline-primary" 
+                                        onclick="editWorkflow('{{ workflow.id }}')" 
+                                        title="Edit">
+                                    <i class="bi bi-pencil"></i>
+                                </button>
+                                <button class="btn btn-sm btn-outline-success" 
+                                        onclick="executeWorkflow('{{ workflow.id }}')" 
+                                        title="Execute">
+                                    <i class="bi bi-play"></i>
+                                </button>
+                                <div class="dropdown d-inline">
+                                    <button class="btn btn-sm btn-outline-secondary" 
+                                            data-bs-toggle="dropdown" title="More">
+                                        <i class="bi bi-three-dots"></i>
+                                    </button>
+                                    <ul class="dropdown-menu">
+                                        <li><a class="dropdown-item" href="#" onclick="duplicateWorkflow('{{ workflow.id }}')">Duplicate</a></li>
+                                        <li><a class="dropdown-item" href="#" onclick="exportWorkflow('{{ workflow.id }}')">Export</a></li>
+                                        <li><a class="dropdown-item" href="#" onclick="viewHistory('{{ workflow.id }}')">View History</a></li>
+                                        <li><hr class="dropdown-divider"></li>
+                                        <li><a class="dropdown-item text-danger" href="#" onclick="deleteWorkflow('{{ workflow.id }}')">Delete</a></li>
+                                    </ul>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- Status -->
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <span class="workflow-status {{ workflow.status }}">
+                                {% if workflow.status == 'active' %}
+                                    <i class="bi bi-check-circle me-1"></i>Active
+                                {% elif workflow.status == 'error' %}
+                                    <i class="bi bi-exclamation-circle me-1"></i>Error
+                                {% else %}
+                                    <i class="bi bi-pause-circle me-1"></i>Inactive
+                                {% endif %}
+                            </span>
+                            <small class="text-muted">{{ workflow.updated_at|timeago }}</small>
+                        </div>
+                        
+                        <!-- Description -->
+                        <p class="card-text text-muted mb-3">{{ workflow.description or 'No description provided' }}</p>
+                        
+                        <!-- Tags -->
+                        {% if workflow.tags %}
+                        <div class="workflow-tags mb-3">
+                            {% for tag in workflow.tags %}
+                            <span class="workflow-tag">{{ tag }}</span>
+                            {% endfor %}
+                        </div>
+                        {% endif %}
+                        
+                        <!-- Execution History -->
+                        <div class="execution-history mb-3">
+                            <div class="d-flex align-items-center mb-1">
+                                <i class="bi bi-clock-history me-1"></i>
+                                <span>Recent executions:</span>
+                            </div>
+                            <div class="d-flex align-items-center">
+                                {% for execution in workflow.recent_executions %}
+                                <span class="execution-dot {{ execution.status }}" 
+                                      title="{{ execution.timestamp|datetime }} - {{ execution.status }}"></span>
+                                {% endfor %}
+                                {% if not workflow.recent_executions %}
+                                <span class="text-muted">No recent executions</span>
+                                {% endif %}
+                            </div>
+                        </div>
+                        
+                        <!-- Metrics -->
+                        <div class="workflow-metrics">
+                            <div class="metric-row">
+                                <span class="metric-label">Total Executions:</span>
+                                <span class="metric-value">{{ workflow.total_executions }}</span>
+                            </div>
+                            <div class="metric-row">
+                                <span class="metric-label">Success Rate:</span>
+                                <span class="metric-value text-success">{{ workflow.success_rate }}%</span>
+                            </div>
+                            <div class="metric-row">
+                                <span class="metric-label">Avg Duration:</span>
+                                <span class="metric-value">{{ workflow.avg_duration }}s</span>
+                            </div>
+                            <div class="metric-row">
+                                <span class="metric-label">Last Execution:</span>
+                                <span class="metric-value">{{ workflow.last_execution|timeago if workflow.last_execution else 'Never' }}</span>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="card-footer bg-transparent border-0">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <small class="text-muted">
+                                <i class="bi bi-person me-1"></i>
+                                {{ workflow.created_by }}
+                            </small>
+                            <div class="d-flex gap-1">
+                                {% if workflow.is_scheduled %}
+                                <span class="badge bg-primary bg-opacity-10 text-primary" title="Scheduled">
+                                    <i class="bi bi-clock"></i>
+                                </span>
+                                {% endif %}
+                                {% if workflow.has_webhooks %}
+                                <span class="badge bg-success bg-opacity-10 text-success" title="Has Webhooks">
+                                    <i class="bi bi-globe"></i>
+                                </span>
+                                {% endif %}
+                                {% if workflow.uses_ai %}
+                                <span class="badge bg-warning bg-opacity-10 text-warning" title="Uses AI">
+                                    <i class="bi bi-robot"></i>
+                                </span>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        {% else %}
+            <div class="col-12">
+                <div class="empty-state">
+                    <div class="empty-state-icon">
+                        <i class="bi bi-diagram-3"></i>
+                    </div>
+                    <h4>No Workflows Yet</h4>
+                    <p class="mb-4">Create your first workflow to get started with automation</p>
+                    <a href="{{ url_for('workflows.builder') }}" class="btn btn-create-workflow text-white">
+                        <i class="bi bi-plus-circle me-1"></i>
+                        Create Your First Workflow
+                    </a>
+                </div>
+            </div>
+        {% endif %}
+    </div>
+    
+    <!-- Load More Button -->
+    {% if has_more %}
+    <div class="text-center mt-4">
+        <button class="btn btn-outline-primary" id="load-more-btn">
+            <i class="bi bi-arrow-down-circle me-1"></i>
+            Load More Workflows
+        </button>
+    </div>
+    {% endif %}
+</div>
+
+<!-- Import Workflow Modal -->
+<div class="modal fade" id="importWorkflowModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">
+                    <i class="bi bi-upload me-2"></i>
+                    Import Workflow
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-3">
+                    <label class="form-label">Upload Workflow File</label>
+                    <input type="file" class="form-control" id="workflow-file" accept=".json,.yaml,.yml">
+                    <div class="form-text">Supported formats: JSON, YAML</div>
+                </div>
+                
+                <div class="mb-3">
+                    <div class="form-check">
+                        <input class="form-check-input" type="checkbox" id="overwrite-existing">
+                        <label class="form-check-label" for="overwrite-existing">
+                            Overwrite existing workflow with same name
+                        </label>
+                    </div>
+                </div>
+                
+                <div class="alert alert-info">
+                    <i class="bi bi-info-circle me-2"></i>
+                    <strong>Import Tips:</strong>
+                    <ul class="mb-0 mt-2">
+                        <li>Ensure all required dependencies are available</li>
+                        <li>Check that API credentials are configured</li>
+                        <li>Review workflow settings after import</li>
+                    </ul>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-primary" id="import-workflow-btn">
+                    <i class="bi bi-upload me-1"></i>
+                    Import Workflow
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Execution History Modal -->
+<div class="modal fade" id="executionHistoryModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">
+                    <i class="bi bi-clock-history me-2"></i>
+                    Execution History
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body" id="execution-history-content">
+                <!-- Dynamic content -->
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+    // Filter functionality
+    document.querySelectorAll('.filter-tab').forEach(tab => {
+        tab.addEventListener('click', function() {
+            // Update active tab
+            document.querySelectorAll('.filter-tab').forEach(t => t.classList.remove('active'));
+            this.classList.add('active');
+            
+            // Filter workflows
+            const filter = this.dataset.filter;
+            filterWorkflows(filter);
+        });
+    });
+    
+    // Search functionality
+    document.getElementById('workflow-search').addEventListener('input', function() {
+        const searchTerm = this.value.toLowerCase();
+        searchWorkflows(searchTerm);
+    });
+    
+    function filterWorkflows(filter) {
+        const workflows = document.querySelectorAll('.workflow-item');
+        
+        workflows.forEach(workflow => {
+            const status = workflow.dataset.status;
+            let show = false;
+            
+            switch(filter) {
+                case 'all':
+                    show = true;
+                    break;
+                case 'active':
+                    show = status === 'active';
+                    break;
+                case 'inactive':
+                    show = status === 'inactive';
+                    break;
+                case 'error':
+                    show = status === 'error';
+                    break;
+                case 'recent':
+                    // Show workflows modified in last 7 days
+                    show = true; // Implement date logic
+                    break;
+            }
+            
+            workflow.style.display = show ? 'block' : 'none';
+        });
+    }
+    
+    function searchWorkflows(searchTerm) {
+        const workflows = document.querySelectorAll('.workflow-item');
+        
+        workflows.forEach(workflow => {
+            const name = workflow.dataset.name;
+            const tags = workflow.dataset.tags;
+            const description = workflow.querySelector('.card-text').textContent.toLowerCase();
+            
+            const matches = name.includes(searchTerm) || 
+                          tags.includes(searchTerm) || 
+                          description.includes(searchTerm);
+            
+            workflow.style.display = matches ? 'block' : 'none';
+        });
+    }
+    
+    // Workflow actions
+    function editWorkflow(workflowId) {
+        window.location.href = `/workflows/builder?id=${workflowId}`;
+    }
+    
+    function executeWorkflow(workflowId) {
+        if (confirm('Execute this workflow now?')) {
+            fetch(`/api/workflows/${workflowId}/execute`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                }
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    showNotification('Workflow execution started', 'success');
+                    // Update UI to show running status
+                    updateWorkflowStatus(workflowId, 'running');
+                } else {
+                    showNotification('Failed to execute workflow: ' + data.error, 'error');
+                }
+            })
+            .catch(error => {
+                console.error('Error executing workflow:', error);
+                showNotification('Error executing workflow', 'error');
+            });
+        }
+    }
+    
+    function duplicateWorkflow(workflowId) {
+        const newName = prompt('Enter name for the duplicated workflow:');
+        if (newName) {
+            fetch(`/api/workflows/${workflowId}/duplicate`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({ name: newName })
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    showNotification('Workflow duplicated successfully', 'success');
+                    location.reload();
+                } else {
+                    showNotification('Failed to duplicate workflow', 'error');
+                }
+            })
+            .catch(error => {
+                console.error('Error duplicating workflow:', error);
+                showNotification('Error duplicating workflow', 'error');
+            });
+        }
+    }
+    
+    function exportWorkflow(workflowId) {
+        fetch(`/api/workflows/${workflowId}/export`)
+        .then(response => response.blob())
+        .then(blob => {
+            const url = window.URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `workflow-${workflowId}.json`;
+            document.body.appendChild(a);
+            a.click();
+            window.URL.revokeObjectURL(url);
+            document.body.removeChild(a);
+            showNotification('Workflow exported successfully', 'success');
+        })
+        .catch(error => {
+            console.error('Error exporting workflow:', error);
+            showNotification('Error exporting workflow', 'error');
+        });
+    }
+    
+    function viewHistory(workflowId) {
+        fetch(`/api/workflows/${workflowId}/history`)
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                displayExecutionHistory(data.history);
+                const modal = new bootstrap.Modal(document.getElementById('executionHistoryModal'));
+                modal.show();
+            } else {
+                showNotification('Failed to load execution history', 'error');
+            }
+        })
+        .catch(error => {
+            console.error('Error loading history:', error);
+            showNotification('Error loading execution history', 'error');
+        });
+    }
+    
+    function deleteWorkflow(workflowId) {
+        if (confirm('Are you sure you want to delete this workflow? This action cannot be undone.')) {
+            fetch(`/api/workflows/${workflowId}`, {
+                method: 'DELETE'
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    showNotification('Workflow deleted successfully', 'success');
+                    // Remove the workflow card from the UI
+                    document.querySelector(`[data-workflow-id="${workflowId}"]`).remove();
+                } else {
+                    showNotification('Failed to delete workflow', 'error');
+                }
+            })
+            .catch(error => {
+                console.error('Error deleting workflow:', error);
+                showNotification('Error deleting workflow', 'error');
+            });
+        }
+    }
+    
+    function displayExecutionHistory(history) {
+        const content = document.getElementById('execution-history-content');
+        
+        if (history.length === 0) {
+            content.innerHTML = '<p class="text-muted text-center">No execution history available</p>';
+            return;
+        }
+        
+        const historyHtml = history.map(execution => `
+            <div class="d-flex justify-content-between align-items-center p-3 border-bottom">
+                <div>
+                    <div class="d-flex align-items-center mb-1">
+                        <span class="execution-dot ${execution.status} me-2"></span>
+                        <strong>${execution.status.charAt(0).toUpperCase() + execution.status.slice(1)}</strong>
+                    </div>
+                    <small class="text-muted">
+                        ${new Date(execution.timestamp).toLocaleString()}
+                    </small>
+                    ${execution.error ? `<div class="text-danger mt-1"><small>${execution.error}</small></div>` : ''}
+                </div>
+                <div class="text-end">
+                    <div class="text-muted">Duration: ${execution.duration}s</div>
+                    <div class="text-muted">Nodes: ${execution.nodes_executed}</div>
+                </div>
+            </div>
+        `).join('');
+        
+        content.innerHTML = historyHtml;
+    }
+    
+    function updateWorkflowStatus(workflowId, status) {
+        const workflowCard = document.querySelector(`[data-workflow-id="${workflowId}"]`);
+        if (workflowCard) {
+            const statusElement = workflowCard.querySelector('.workflow-status');
+            statusElement.className = `workflow-status ${status}`;
+            
+            let statusText = '';
+            let statusIcon = '';
+            
+            switch(status) {
+                case 'running':
+                    statusText = 'Running';
+                    statusIcon = 'bi-play-circle';
+                    break;
+                case 'active':
+                    statusText = 'Active';
+                    statusIcon = 'bi-check-circle';
+                    break;
+                case 'error':
+                    statusText = 'Error';
+                    statusIcon = 'bi-exclamation-circle';
+                    break;
+                default:
+                    statusText = 'Inactive';
+                    statusIcon = 'bi-pause-circle';
+            }
+            
+            statusElement.innerHTML = `<i class="${statusIcon} me-1"></i>${statusText}`;
+        }
+    }
+    
+    // Import workflow functionality
+    document.getElementById('import-workflow-btn').addEventListener('click', function() {
+        const fileInput = document.getElementById('workflow-file');
+        const file = fileInput.files[0];
+        
+        if (!file) {
+            showNotification('Please select a file to import', 'warning');
+            return;
+        }
+        
+        const formData = new FormData();
+        formData.append('file', file);
+        formData.append('overwrite', document.getElementById('overwrite-existing').checked);
+        
+        fetch('/api/workflows/import', {
+            method: 'POST',
+            body: formData
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                showNotification('Workflow imported successfully', 'success');
+                bootstrap.Modal.getInstance(document.getElementById('importWorkflowModal')).hide();
+                location.reload();
+            } else {
+                showNotification('Failed to import workflow: ' + data.error, 'error');
+            }
+        })
+        .catch(error => {
+            console.error('Error importing workflow:', error);
+            showNotification('Error importing workflow', 'error');
+        });
+    });
+    
+    // Load more functionality
+    document.getElementById('load-more-btn')?.addEventListener('click', function() {
+        const currentCount = document.querySelectorAll('.workflow-item').length;
+        
+        fetch(`/api/workflows?offset=${currentCount}&limit=12`)
+        .then(response => response.json())
+        .then(data => {
+            if (data.success && data.workflows.length > 0) {
+                // Add new workflows to the grid
+                // Implementation depends on backend response format
+                showNotification(`Loaded ${data.workflows.length} more workflows`, 'success');
+            } else {
+                this.style.display = 'none';
+                showNotification('No more workflows to load', 'info');
+            }
+        })
+        .catch(error => {
+            console.error('Error loading more workflows:', error);
+            showNotification('Error loading more workflows', 'error');
+        });
+    });
+    
+    function showNotification(message, type) {
+        // Create and show toast notification
+        const toast = document.createElement('div');
+        toast.className = `toast align-items-center text-white bg-${type === 'error' ? 'danger' : type === 'warning' ? 'warning' : type === 'success' ? 'success' : 'primary'} border-0`;
+        toast.innerHTML = `
+            <div class="d-flex">
+                <div class="toast-body">${message}</div>
+                <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast"></button>
+            </div>
+        `;
+        
+        document.getElementById('toast-container').appendChild(toast);
+        const bsToast = new bootstrap.Toast(toast);
+        bsToast.show();
+        
+        toast.addEventListener('hidden.bs.toast', () => {
+            toast.remove();
+        });
+    }
+    
+    // Real-time updates via WebSocket
+    if (typeof io !== 'undefined') {
+        const socket = io();
+        
+        socket.on('workflow_status_update', function(data) {
+            updateWorkflowStatus(data.workflow_id, data.status);
+        });
+        
+        socket.on('workflow_execution_complete', function(data) {
+            updateWorkflowStatus(data.workflow_id, data.success ? 'active' : 'error');
+            showNotification(
+                `Workflow "${data.workflow_name}" ${data.success ? 'completed successfully' : 'failed'}`,
+                data.success ? 'success' : 'error'
+            );
+        });
+    }
+</script>
+{% endblock %}

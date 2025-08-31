@@ -1,0 +1,469 @@
+{% extends "base.html" %}
+
+{% block title %}Sign In - Connect by Snash{% endblock %}
+
+{% block extra_head %}
+<style>
+    .login-container {
+        min-height: calc(100vh - 152px);
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        position: relative;
+        overflow: hidden;
+    }
+    
+    .login-container::before {
+        content: '';
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        background: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><defs><pattern id="grid" width="10" height="10" patternUnits="userSpaceOnUse"><path d="M 10 0 L 0 0 0 10" fill="none" stroke="rgba(255,255,255,0.1)" stroke-width="0.5"/></pattern></defs><rect width="100" height="100" fill="url(%23grid)"/></svg>');
+        opacity: 0.3;
+    }
+    
+    .login-card {
+        backdrop-filter: blur(10px);
+        background: rgba(255, 255, 255, 0.95);
+        border: 1px solid rgba(255, 255, 255, 0.2);
+        box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1);
+    }
+    
+    [data-bs-theme="dark"] .login-card {
+        background: rgba(33, 37, 41, 0.95);
+        border: 1px solid rgba(255, 255, 255, 0.1);
+    }
+    
+    .brand-logo {
+        width: 80px;
+        height: 80px;
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        border-radius: 20px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 2rem;
+        color: white;
+        margin: 0 auto 1.5rem;
+        box-shadow: 0 10px 30px rgba(102, 126, 234, 0.3);
+    }
+    
+    .form-floating > .form-control:focus {
+        border-color: #667eea;
+        box-shadow: 0 0 0 0.25rem rgba(102, 126, 234, 0.25);
+    }
+    
+    .btn-primary {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        border: none;
+        padding: 12px 30px;
+        font-weight: 600;
+        transition: all 0.3s ease;
+    }
+    
+    .btn-primary:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 10px 30px rgba(102, 126, 234, 0.4);
+    }
+    
+    .feature-icon {
+        width: 60px;
+        height: 60px;
+        background: rgba(102, 126, 234, 0.1);
+        border-radius: 15px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.5rem;
+        color: #667eea;
+        margin-bottom: 1rem;
+    }
+    
+    .floating-elements {
+        position: absolute;
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        pointer-events: none;
+    }
+    
+    .floating-element {
+        position: absolute;
+        background: rgba(255, 255, 255, 0.1);
+        border-radius: 50%;
+        animation: float 6s ease-in-out infinite;
+    }
+    
+    .floating-element:nth-child(1) {
+        width: 80px;
+        height: 80px;
+        top: 20%;
+        left: 10%;
+        animation-delay: 0s;
+    }
+    
+    .floating-element:nth-child(2) {
+        width: 60px;
+        height: 60px;
+        top: 60%;
+        right: 15%;
+        animation-delay: 2s;
+    }
+    
+    .floating-element:nth-child(3) {
+        width: 100px;
+        height: 100px;
+        bottom: 20%;
+        left: 20%;
+        animation-delay: 4s;
+    }
+    
+    @keyframes float {
+        0%, 100% {
+            transform: translateY(0px) rotate(0deg);
+        }
+        50% {
+            transform: translateY(-20px) rotate(180deg);
+        }
+    }
+    
+    .demo-credentials {
+        background: rgba(13, 110, 253, 0.1);
+        border: 1px solid rgba(13, 110, 253, 0.2);
+        border-radius: 10px;
+        padding: 1rem;
+        margin-top: 1rem;
+    }
+    
+    .demo-credential-item {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 0.5rem 0;
+        border-bottom: 1px solid rgba(13, 110, 253, 0.1);
+    }
+    
+    .demo-credential-item:last-child {
+        border-bottom: none;
+    }
+    
+    .credential-copy-btn {
+        padding: 0.25rem 0.5rem;
+        font-size: 0.75rem;
+        border-radius: 4px;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="login-container d-flex align-items-center justify-content-center position-relative">
+    <!-- Floating background elements -->
+    <div class="floating-elements">
+        <div class="floating-element"></div>
+        <div class="floating-element"></div>
+        <div class="floating-element"></div>
+    </div>
+    
+    <div class="container">
+        <div class="row justify-content-center">
+            <div class="col-lg-10 col-xl-8">
+                <div class="row g-0 login-card rounded-4 overflow-hidden position-relative">
+                    <!-- Left side - Login form -->
+                    <div class="col-md-6 p-5">
+                        <div class="text-center mb-4">
+                            <div class="brand-logo">
+                                <i class="bi bi-diagram-3"></i>
+                            </div>
+                            <h2 class="fw-bold mb-2">Welcome Back</h2>
+                            <p class="text-muted">Sign in to your Connect by Snash account</p>
+                        </div>
+                        
+                        <form method="POST" novalidate>
+                            {{ form.hidden_tag() }}
+                            
+                            <!-- Username field -->
+                            <div class="form-floating mb-3">
+                                {{ form.username(class="form-control" + (" is-invalid" if form.username.errors else ""), 
+                                                placeholder="Username", 
+                                                id="floatingUsername") }}
+                                <label for="floatingUsername">
+                                    <i class="bi bi-person me-2"></i>Username
+                                </label>
+                                {% if form.username.errors %}
+                                    <div class="invalid-feedback">
+                                        {% for error in form.username.errors %}
+                                            {{ error }}
+                                        {% endfor %}
+                                    </div>
+                                {% endif %}
+                            </div>
+                            
+                            <!-- Password field -->
+                            <div class="form-floating mb-3">
+                                {{ form.password(class="form-control" + (" is-invalid" if form.password.errors else ""), 
+                                                placeholder="Password", 
+                                                id="floatingPassword") }}
+                                <label for="floatingPassword">
+                                    <i class="bi bi-lock me-2"></i>Password
+                                </label>
+                                {% if form.password.errors %}
+                                    <div class="invalid-feedback">
+                                        {% for error in form.password.errors %}
+                                            {{ error }}
+                                        {% endfor %}
+                                    </div>
+                                {% endif %}
+                            </div>
+                            
+                            <!-- Remember me checkbox -->
+                            <div class="form-check mb-4">
+                                {{ form.remember_me(class="form-check-input", id="rememberMe") }}
+                                <label class="form-check-label" for="rememberMe">
+                                    Remember me
+                                </label>
+                            </div>
+                            
+                            <!-- Submit button -->
+                            <div class="d-grid mb-3">
+                                <button type="submit" class="btn btn-primary btn-lg">
+                                    <i class="bi bi-box-arrow-in-right me-2"></i>
+                                    Sign In
+                                </button>
+                            </div>
+                        </form>
+                        
+                        <!-- Demo credentials -->
+                        <div class="demo-credentials">
+                            <h6 class="fw-bold mb-3">
+                                <i class="bi bi-info-circle me-2"></i>
+                                Demo Credentials
+                            </h6>
+                            
+                            <div class="demo-credential-item">
+                                <div>
+                                    <strong>Admin:</strong>
+                                    <small class="text-muted d-block">Full system access</small>
+                                </div>
+                                <div class="text-end">
+                                    <code class="me-2">admin / admin123</code>
+                                    <button type="button" class="btn btn-outline-primary credential-copy-btn" 
+                                            onclick="fillCredentials('admin', 'admin123')">
+                                        <i class="bi bi-clipboard"></i>
+                                    </button>
+                                </div>
+                            </div>
+                            
+                            <div class="demo-credential-item">
+                                <div>
+                                    <strong>Developer:</strong>
+                                    <small class="text-muted d-block">Workflow & agent management</small>
+                                </div>
+                                <div class="text-end">
+                                    <code class="me-2">developer / dev123</code>
+                                    <button type="button" class="btn btn-outline-primary credential-copy-btn" 
+                                            onclick="fillCredentials('developer', 'dev123')">
+                                        <i class="bi bi-clipboard"></i>
+                                    </button>
+                                </div>
+                            </div>
+                            
+                            <div class="demo-credential-item">
+                                <div>
+                                    <strong>Analyst:</strong>
+                                    <small class="text-muted d-block">Analytics & reporting</small>
+                                </div>
+                                <div class="text-end">
+                                    <code class="me-2">analyst / analyst123</code>
+                                    <button type="button" class="btn btn-outline-primary credential-copy-btn" 
+                                            onclick="fillCredentials('analyst', 'analyst123')">
+                                        <i class="bi bi-clipboard"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- Links -->
+                        <div class="text-center mt-4">
+                            <a href="#" class="text-decoration-none me-3">
+                                <i class="bi bi-question-circle me-1"></i>
+                                Forgot Password?
+                            </a>
+                            <a href="#" class="text-decoration-none">
+                                <i class="bi bi-headset me-1"></i>
+                                Need Help?
+                            </a>
+                        </div>
+                    </div>
+                    
+                    <!-- Right side - Features -->
+                    <div class="col-md-6 bg-primary text-white p-5 d-flex flex-column justify-content-center" 
+                         style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%) !important;">
+                        <div class="text-center mb-5">
+                            <h3 class="fw-bold mb-3">Connect by Snash</h3>
+                            <p class="lead opacity-90">
+                                Advanced Multi-Agent Orchestration Platform
+                            </p>
+                        </div>
+                        
+                        <div class="row g-4">
+                            <div class="col-12">
+                                <div class="d-flex align-items-start">
+                                    <div class="feature-icon bg-white bg-opacity-20">
+                                        <i class="bi bi-diagram-3 text-white"></i>
+                                    </div>
+                                    <div class="ms-3">
+                                        <h5 class="fw-bold mb-2">Visual Workflow Builder</h5>
+                                        <p class="opacity-90 mb-0">
+                                            Create complex workflows with our intuitive drag-and-drop interface
+                                        </p>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <div class="col-12">
+                                <div class="d-flex align-items-start">
+                                    <div class="feature-icon bg-white bg-opacity-20">
+                                        <i class="bi bi-cpu text-white"></i>
+                                    </div>
+                                    <div class="ms-3">
+                                        <h5 class="fw-bold mb-2">Intelligent Agents</h5>
+                                        <p class="opacity-90 mb-0">
+                                            Deploy and manage AI agents that work together seamlessly
+                                        </p>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <div class="col-12">
+                                <div class="d-flex align-items-start">
+                                    <div class="feature-icon bg-white bg-opacity-20">
+                                        <i class="bi bi-shield-check text-white"></i>
+                                    </div>
+                                    <div class="ms-3">
+                                        <h5 class="fw-bold mb-2">Enterprise Security</h5>
+                                        <p class="opacity-90 mb-0">
+                                            Military-grade security with Snash.Guard protection
+                                        </p>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <div class="col-12">
+                                <div class="d-flex align-items-start">
+                                    <div class="feature-icon bg-white bg-opacity-20">
+                                        <i class="bi bi-graph-up text-white"></i>
+                                    </div>
+                                    <div class="ms-3">
+                                        <h5 class="fw-bold mb-2">Real-time Analytics</h5>
+                                        <p class="opacity-90 mb-0">
+                                            Monitor performance and gain insights with advanced analytics
+                                        </p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="text-center mt-5">
+                            <small class="opacity-75">
+                                Powered by <strong>Snash.World</strong> Technology
+                            </small>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+    // Fill demo credentials
+    function fillCredentials(username, password) {
+        document.getElementById('floatingUsername').value = username;
+        document.getElementById('floatingPassword').value = password;
+        
+        // Show success toast
+        showToast('Demo credentials filled', 'success');
+    }
+    
+    // Show toast notification
+    function showToast(message, type = 'info') {
+        const toastContainer = document.getElementById('toast-container');
+        const toastId = 'toast-' + Date.now();
+        
+        const toastHtml = `
+            <div class="toast" id="${toastId}" role="alert" aria-live="assertive" aria-atomic="true">
+                <div class="toast-header">
+                    <i class="bi bi-${type === 'success' ? 'check-circle' : 'info-circle'} text-${type === 'success' ? 'success' : 'primary'} me-2"></i>
+                    <strong class="me-auto">Connect by Snash</strong>
+                    <button type="button" class="btn-close" data-bs-dismiss="toast"></button>
+                </div>
+                <div class="toast-body">
+                    ${message}
+                </div>
+            </div>
+        `;
+        
+        toastContainer.insertAdjacentHTML('beforeend', toastHtml);
+        
+        const toastElement = document.getElementById(toastId);
+        const toast = new bootstrap.Toast(toastElement);
+        toast.show();
+        
+        // Remove toast element after it's hidden
+        toastElement.addEventListener('hidden.bs.toast', () => {
+            toastElement.remove();
+        });
+    }
+    
+    // Form validation
+    document.addEventListener('DOMContentLoaded', function() {
+        const form = document.querySelector('form');
+        const usernameInput = document.getElementById('floatingUsername');
+        const passwordInput = document.getElementById('floatingPassword');
+        
+        // Real-time validation
+        usernameInput.addEventListener('input', function() {
+            if (this.value.length >= 3) {
+                this.classList.remove('is-invalid');
+                this.classList.add('is-valid');
+            } else {
+                this.classList.remove('is-valid');
+            }
+        });
+        
+        passwordInput.addEventListener('input', function() {
+            if (this.value.length >= 1) {
+                this.classList.remove('is-invalid');
+                this.classList.add('is-valid');
+            } else {
+                this.classList.remove('is-valid');
+            }
+        });
+        
+        // Form submission
+        form.addEventListener('submit', function(e) {
+            const submitBtn = form.querySelector('button[type="submit"]');
+            const originalText = submitBtn.innerHTML;
+            
+            // Show loading state
+            submitBtn.innerHTML = '<i class="bi bi-hourglass-split me-2"></i>Signing In...';
+            submitBtn.disabled = true;
+            
+            // Re-enable button after 3 seconds if form doesn't redirect
+            setTimeout(() => {
+                submitBtn.innerHTML = originalText;
+                submitBtn.disabled = false;
+            }, 3000);
+        });
+        
+        // Auto-focus first empty field
+        if (!usernameInput.value) {
+            usernameInput.focus();
+        } else if (!passwordInput.value) {
+            passwordInput.focus();
+        }
+    });
+</script>
+{% endblock %}

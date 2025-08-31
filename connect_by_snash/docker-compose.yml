@@ -1,0 +1,448 @@
+# Connect by Snash - Docker Compose Configuration
+# Enterprise AI Platform Multi-Service Stack
+
+version: '3.8'
+
+services:
+  # ===== APPLICATION SERVICES =====
+  
+  # Main Application
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: production
+      args:
+        BUILD_DATE: ${BUILD_DATE:-$(date -u +'%Y-%m-%dT%H:%M:%SZ')}
+        VERSION: ${VERSION:-1.0.0}
+        VCS_REF: ${VCS_REF:-$(git rev-parse --short HEAD)}
+    image: connect-by-snash:latest
+    container_name: connect-by-snash-app
+    restart: unless-stopped
+    ports:
+      - "5000:5000"
+    environment:
+      - FLASK_ENV=production
+      - DB_HOST=postgres
+      - REDIS_HOST=redis
+      - CELERY_BROKER_URL=redis://redis:6379/0
+      - CELERY_RESULT_BACKEND=redis://redis:6379/0
+    env_file:
+      - .env
+    volumes:
+      - ./logs:/app/logs
+      - ./uploads:/app/uploads
+      - ./backups:/app/backups
+      - ./config:/app/config:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - connect-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:5000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+    deploy:
+      resources:
+        limits:
+          cpus: '2.0'
+          memory: 2G
+        reservations:
+          cpus: '0.5'
+          memory: 512M
+
+  # Celery Worker
+  worker:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: worker
+    image: connect-by-snash:worker
+    container_name: connect-by-snash-worker
+    restart: unless-stopped
+    environment:
+      - FLASK_ENV=production
+      - DB_HOST=postgres
+      - REDIS_HOST=redis
+      - CELERY_BROKER_URL=redis://redis:6379/0
+      - CELERY_RESULT_BACKEND=redis://redis:6379/0
+    env_file:
+      - .env
+    volumes:
+      - ./logs:/app/logs
+      - ./uploads:/app/uploads
+      - ./temp:/app/temp
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - connect-network
+    deploy:
+      replicas: 2
+      resources:
+        limits:
+          cpus: '1.0'
+          memory: 1G
+        reservations:
+          cpus: '0.25'
+          memory: 256M
+
+  # Celery Beat Scheduler
+  scheduler:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: scheduler
+    image: connect-by-snash:scheduler
+    container_name: connect-by-snash-scheduler
+    restart: unless-stopped
+    environment:
+      - FLASK_ENV=production
+      - DB_HOST=postgres
+      - REDIS_HOST=redis
+      - CELERY_BROKER_URL=redis://redis:6379/0
+      - CELERY_RESULT_BACKEND=redis://redis:6379/0
+    env_file:
+      - .env
+    volumes:
+      - ./logs:/app/logs
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - connect-network
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 512M
+        reservations:
+          cpus: '0.1'
+          memory: 128M
+
+  # ===== DATABASE SERVICES =====
+  
+  # PostgreSQL Database
+  postgres:
+    image: postgres:15-alpine
+    container_name: connect-by-snash-postgres
+    restart: unless-stopped
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_DB: ${DB_NAME:-connect_by_snash}
+      POSTGRES_USER: ${DB_USER:-postgres}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-password}
+      POSTGRES_INITDB_ARGS: "--encoding=UTF-8 --lc-collate=C --lc-ctype=C"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./database/init:/docker-entrypoint-initdb.d:ro
+      - ./backups/postgres:/backups
+    networks:
+      - connect-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-postgres} -d ${DB_NAME:-connect_by_snash}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    deploy:
+      resources:
+        limits:
+          cpus: '1.0'
+          memory: 1G
+        reservations:
+          cpus: '0.25'
+          memory: 256M
+
+  # Redis Cache
+  redis:
+    image: redis:7-alpine
+    container_name: connect-by-snash-redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    command: redis-server --appendonly yes --maxmemory 512mb --maxmemory-policy allkeys-lru
+    volumes:
+      - redis_data:/data
+      - ./config/redis.conf:/usr/local/etc/redis/redis.conf:ro
+    networks:
+      - connect-network
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 512M
+        reservations:
+          cpus: '0.1'
+          memory: 128M
+
+  # ===== MONITORING SERVICES =====
+  
+  # Flower (Celery Monitoring)
+  flower:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: monitoring
+    image: connect-by-snash:monitoring
+    container_name: connect-by-snash-flower
+    restart: unless-stopped
+    ports:
+      - "5555:5555"
+    environment:
+      - CELERY_BROKER_URL=redis://redis:6379/0
+      - CELERY_RESULT_BACKEND=redis://redis:6379/0
+      - FLOWER_BASIC_AUTH=${FLOWER_USER:-admin}:${FLOWER_PASSWORD:-admin}
+    depends_on:
+      - redis
+    networks:
+      - connect-network
+    deploy:
+      resources:
+        limits:
+          cpus: '0.25'
+          memory: 256M
+        reservations:
+          cpus: '0.1'
+          memory: 64M
+
+  # Prometheus
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: connect-by-snash-prometheus
+    restart: unless-stopped
+    ports:
+      - "9090:9090"
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+      - '--web.console.libraries=/etc/prometheus/console_libraries'
+      - '--web.console.templates=/etc/prometheus/consoles'
+      - '--storage.tsdb.retention.time=200h'
+      - '--web.enable-lifecycle'
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+    networks:
+      - connect-network
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 512M
+        reservations:
+          cpus: '0.1'
+          memory: 128M
+
+  # Grafana
+  grafana:
+    image: grafana/grafana:latest
+    container_name: connect-by-snash-grafana
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      - GF_SECURITY_ADMIN_USER=${GRAFANA_USER:-admin}
+      - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_PASSWORD:-admin}
+      - GF_USERS_ALLOW_SIGN_UP=false
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    networks:
+      - connect-network
+    depends_on:
+      - prometheus
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 512M
+        reservations:
+          cpus: '0.1'
+          memory: 128M
+
+  # ===== REVERSE PROXY & LOAD BALANCER =====
+  
+  # Nginx
+  nginx:
+    image: nginx:alpine
+    container_name: connect-by-snash-nginx
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./nginx/conf.d:/etc/nginx/conf.d:ro
+      - ./nginx/ssl:/etc/nginx/ssl:ro
+      - ./static:/var/www/static:ro
+    depends_on:
+      - app
+    networks:
+      - connect-network
+    deploy:
+      resources:
+        limits:
+          cpus: '0.25'
+          memory: 256M
+        reservations:
+          cpus: '0.1'
+          memory: 64M
+
+  # ===== DEVELOPMENT SERVICES =====
+  
+  # Development Application (override for development)
+  app-dev:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: development
+    image: connect-by-snash:dev
+    container_name: connect-by-snash-app-dev
+    restart: unless-stopped
+    ports:
+      - "5000:5000"
+      - "5678:5678"  # Debug port
+    environment:
+      - FLASK_ENV=development
+      - FLASK_DEBUG=1
+      - DB_HOST=postgres
+      - REDIS_HOST=redis
+    env_file:
+      - .env
+    volumes:
+      - .:/app
+      - ./logs:/app/logs
+      - ./uploads:/app/uploads
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - connect-network
+    profiles:
+      - development
+
+  # ===== UTILITY SERVICES =====
+  
+  # Database Migration
+  migration:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: migration
+    image: connect-by-snash:migration
+    container_name: connect-by-snash-migration
+    environment:
+      - FLASK_ENV=production
+      - DB_HOST=postgres
+    env_file:
+      - .env
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - connect-network
+    profiles:
+      - migration
+
+  # Database Backup
+  backup:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: backup
+    image: connect-by-snash:backup
+    container_name: connect-by-snash-backup
+    environment:
+      - DB_HOST=postgres
+    env_file:
+      - .env
+    volumes:
+      - ./backups:/app/backups
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - connect-network
+    profiles:
+      - backup
+
+# ===== NETWORKS =====
+networks:
+  connect-network:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.20.0.0/16
+
+# ===== VOLUMES =====
+volumes:
+  postgres_data:
+    driver: local
+  redis_data:
+    driver: local
+  prometheus_data:
+    driver: local
+  grafana_data:
+    driver: local
+
+# ===== USAGE EXAMPLES =====
+# Production: docker-compose up -d
+# Development: docker-compose --profile development up -d
+# Migration: docker-compose --profile migration up migration
+# Backup: docker-compose --profile backup up backup
+# Monitoring only: docker-compose up -d prometheus grafana
+# Scale workers: docker-compose up -d --scale worker=4
+# View logs: docker-compose logs -f app
+# Stop all: docker-compose down
+# Clean up: docker-compose down -v --remove-orphans
+
+# ===== ENVIRONMENT VARIABLES =====
+# Required in .env file:
+# - DB_NAME, DB_USER, DB_PASSWORD
+# - OPENAI_API_KEY, ANTHROPIC_API_KEY
+# - SECRET_KEY, JWT_SECRET_KEY
+# - SMTP configuration for email
+# Optional:
+# - GRAFANA_USER, GRAFANA_PASSWORD
+# - FLOWER_USER, FLOWER_PASSWORD
+# - BUILD_DATE, VERSION, VCS_REF
+
+# ===== SECURITY NOTES =====
+# 1. Change default passwords in production
+# 2. Use secrets management for sensitive data
+# 3. Enable SSL/TLS in production
+# 4. Configure firewall rules
+# 5. Regular security updates
+# 6. Monitor access logs
+# 7. Use non-root containers
+# 8. Scan images for vulnerabilities
+
+# ===== PERFORMANCE NOTES =====
+# 1. Adjust resource limits based on your hardware
+# 2. Scale workers based on workload
+# 3. Monitor memory and CPU usage
+# 4. Use external load balancer for high availability
+# 5. Consider using managed database services
+# 6. Implement proper caching strategies
+# 7. Optimize database queries
+# 8. Use CDN for static assets

@@ -1,0 +1,306 @@
+# Connect by Snash - Prometheus Configuration
+# Comprehensive Monitoring and Metrics Collection
+
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+  external_labels:
+    cluster: 'connect-by-snash'
+    environment: 'production'
+
+# Alertmanager configuration
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets:
+          - alertmanager:9093
+
+# Load rules once and periodically evaluate them
+rule_files:
+  - "alert_rules.yml"
+  - "recording_rules.yml"
+
+# Scrape configurations
+scrape_configs:
+  # Prometheus itself
+  - job_name: 'prometheus'
+    static_configs:
+      - targets: ['localhost:9090']
+    scrape_interval: 30s
+    metrics_path: /metrics
+
+  # Connect by Snash Application
+  - job_name: 'connect-app'
+    static_configs:
+      - targets: ['app:5000']
+    scrape_interval: 15s
+    metrics_path: /metrics
+    scrape_timeout: 10s
+    honor_labels: true
+    params:
+      format: ['prometheus']
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: __param_target
+      - source_labels: [__param_target]
+        target_label: instance
+      - target_label: __address__
+        replacement: app:5000
+
+  # PostgreSQL Database
+  - job_name: 'postgres'
+    static_configs:
+      - targets: ['postgres-exporter:9187']
+    scrape_interval: 30s
+    metrics_path: /metrics
+
+  # Redis Cache
+  - job_name: 'redis'
+    static_configs:
+      - targets: ['redis-exporter:9121']
+    scrape_interval: 30s
+    metrics_path: /metrics
+
+  # Nginx Reverse Proxy
+  - job_name: 'nginx'
+    static_configs:
+      - targets: ['nginx-exporter:9113']
+    scrape_interval: 30s
+    metrics_path: /metrics
+
+  # Node Exporter (System Metrics)
+  - job_name: 'node-exporter'
+    static_configs:
+      - targets: ['node-exporter:9100']
+    scrape_interval: 30s
+    metrics_path: /metrics
+
+  # cAdvisor (Container Metrics)
+  - job_name: 'cadvisor'
+    static_configs:
+      - targets: ['cadvisor:8080']
+    scrape_interval: 30s
+    metrics_path: /metrics
+
+  # Celery Workers
+  - job_name: 'celery'
+    static_configs:
+      - targets: ['worker:9540']
+    scrape_interval: 15s
+    metrics_path: /metrics
+
+  # Flower (Celery Monitoring)
+  - job_name: 'flower'
+    static_configs:
+      - targets: ['flower:5555']
+    scrape_interval: 30s
+    metrics_path: /metrics
+
+  # Blackbox Exporter (Endpoint Monitoring)
+  - job_name: 'blackbox'
+    metrics_path: /probe
+    params:
+      module: [http_2xx]
+    static_configs:
+      - targets:
+        - http://app:5000/health
+        - http://app:5000/api/v1/health
+        - http://nginx:80/health
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: __param_target
+      - source_labels: [__param_target]
+        target_label: instance
+      - target_label: __address__
+        replacement: blackbox-exporter:9115
+
+  # Custom Application Metrics
+  - job_name: 'connect-custom-metrics'
+    static_configs:
+      - targets: ['app:5000']
+    scrape_interval: 15s
+    metrics_path: /api/v1/metrics
+    honor_labels: true
+    params:
+      format: ['prometheus']
+
+  # AI/ML Model Metrics
+  - job_name: 'ai-models'
+    static_configs:
+      - targets: ['app:5000']
+    scrape_interval: 30s
+    metrics_path: /api/v1/ai/metrics
+    honor_labels: true
+
+  # Workflow Engine Metrics
+  - job_name: 'workflow-engine'
+    static_configs:
+      - targets: ['app:5000']
+    scrape_interval: 20s
+    metrics_path: /api/v1/workflows/metrics
+    honor_labels: true
+
+  # Security Metrics
+  - job_name: 'security-metrics'
+    static_configs:
+      - targets: ['app:5000']
+    scrape_interval: 60s
+    metrics_path: /api/v1/security/metrics
+    honor_labels: true
+
+  # Integration Metrics
+  - job_name: 'integrations'
+    static_configs:
+      - targets: ['app:5000']
+    scrape_interval: 30s
+    metrics_path: /api/v1/integrations/metrics
+    honor_labels: true
+
+  # Notification Service Metrics
+  - job_name: 'notifications'
+    static_configs:
+      - targets: ['app:5000']
+    scrape_interval: 30s
+    metrics_path: /api/v1/notifications/metrics
+    honor_labels: true
+
+# Remote write configuration (for long-term storage)
+# remote_write:
+#   - url: "https://prometheus-remote-write-endpoint/api/v1/write"
+#     basic_auth:
+#       username: "username"
+#       password: "password"
+#     write_relabel_configs:
+#       - source_labels: [__name__]
+#         regex: 'go_.*'
+#         action: drop
+
+# Remote read configuration
+# remote_read:
+#   - url: "https://prometheus-remote-read-endpoint/api/v1/read"
+#     basic_auth:
+#       username: "username"
+#       password: "password"
+
+# Storage configuration
+storage:
+  tsdb:
+    path: /prometheus
+    retention.time: 30d
+    retention.size: 10GB
+    wal-compression: true
+
+# Web configuration
+web:
+  console.libraries: /etc/prometheus/console_libraries
+  console.templates: /etc/prometheus/consoles
+  enable-lifecycle: true
+  enable-admin-api: true
+  max-connections: 512
+
+# Tracing configuration (if using Jaeger)
+# tracing:
+#   endpoint: "jaeger:14268/api/traces"
+#   sampling_fraction: 0.1
+
+# Feature flags
+feature_flags:
+  - "promql-at-modifier"
+  - "promql-negative-offset"
+
+# Runtime configuration
+runtime:
+  gogc: 75
+
+# Query configuration
+query:
+  timeout: 2m
+  max-concurrency: 20
+  max-samples: 50000000
+
+# Exemplars configuration
+exemplar_storage:
+  max_exemplars: 100000
+
+# Configuration for metric relabeling
+metric_relabel_configs:
+  # Drop high cardinality metrics
+  - source_labels: [__name__]
+    regex: 'go_memstats_.*'
+    action: drop
+  
+  # Rename metrics
+  - source_labels: [__name__]
+    regex: 'http_requests_total'
+    target_label: __name__
+    replacement: 'connect_http_requests_total'
+
+# Global relabel configurations
+global_relabel_configs:
+  # Add environment label
+  - target_label: environment
+    replacement: production
+  
+  # Add cluster label
+  - target_label: cluster
+    replacement: connect-by-snash
+
+# Service discovery configurations
+# kubernetes_sd_configs:
+#   - role: pod
+#     namespaces:
+#       names:
+#         - connect-by-snash
+#     relabel_configs:
+#       - source_labels: [__meta_kubernetes_pod_annotation_prometheus_io_scrape]
+#         action: keep
+#         regex: true
+#       - source_labels: [__meta_kubernetes_pod_annotation_prometheus_io_path]
+#         action: replace
+#         target_label: __metrics_path__
+#         regex: (.+)
+
+# File-based service discovery
+# file_sd_configs:
+#   - files:
+#       - '/etc/prometheus/targets/*.yml'
+#     refresh_interval: 30s
+
+# DNS service discovery
+# dns_sd_configs:
+#   - names:
+#       - 'connect-app.service.consul'
+#     type: 'A'
+#     port: 5000
+
+# Consul service discovery
+# consul_sd_configs:
+#   - server: 'consul:8500'
+#     services:
+#       - connect-app
+#       - connect-worker
+
+# Configuration validation
+# This configuration supports:
+# 1. Application performance monitoring
+# 2. Infrastructure monitoring
+# 3. Custom business metrics
+# 4. Security monitoring
+# 5. AI/ML model performance
+# 6. Workflow execution metrics
+# 7. Integration health
+# 8. Real-time alerting
+# 9. Long-term storage
+# 10. High availability setup
+
+# Monitoring best practices:
+# 1. Use appropriate scrape intervals
+# 2. Monitor what matters to users
+# 3. Set up proper alerting
+# 4. Use recording rules for complex queries
+# 5. Implement proper retention policies
+# 6. Monitor the monitoring system
+# 7. Use labels wisely (avoid high cardinality)
+# 8. Regular backup of configuration
+# 9. Security: restrict access to metrics
+# 10. Performance: optimize queries

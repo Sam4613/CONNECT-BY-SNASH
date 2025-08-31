@@ -1,0 +1,1126 @@
+{% extends "base.html" %}
+
+{% block title %}{{ agent.name }} - Agent Details{% endblock %}
+
+{% block extra_head %}
+<style>
+    .agent-header {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+        border-radius: 20px;
+        padding: 2rem;
+        margin-bottom: 2rem;
+        position: relative;
+        overflow: hidden;
+    }
+    
+    .agent-header::before {
+        content: '';
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        background: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><defs><pattern id="grid" width="10" height="10" patternUnits="userSpaceOnUse"><path d="M 10 0 L 0 0 0 10" fill="none" stroke="rgba(255,255,255,0.1)" stroke-width="0.5"/></pattern></defs><rect width="100" height="100" fill="url(%23grid)"/></svg>');
+        opacity: 0.3;
+    }
+    
+    .agent-avatar-large {
+        width: 120px;
+        height: 120px;
+        border-radius: 50%;
+        background: rgba(255, 255, 255, 0.2);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 3rem;
+        margin: 0 auto 1rem;
+        position: relative;
+        backdrop-filter: blur(10px);
+        border: 3px solid rgba(255, 255, 255, 0.3);
+    }
+    
+    .status-indicator {
+        position: absolute;
+        bottom: 10px;
+        right: 10px;
+        width: 30px;
+        height: 30px;
+        border-radius: 50%;
+        border: 4px solid white;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+    
+    .status-indicator.online {
+        background: #28a745;
+        animation: pulse-green 2s infinite;
+    }
+    
+    .status-indicator.busy {
+        background: #ffc107;
+        animation: pulse-yellow 2s infinite;
+    }
+    
+    .status-indicator.offline {
+        background: #6c757d;
+    }
+    
+    .status-indicator.error {
+        background: #dc3545;
+        animation: pulse-red 2s infinite;
+    }
+    
+    @keyframes pulse-green {
+        0% { box-shadow: 0 0 0 0 rgba(40, 167, 69, 0.7); }
+        70% { box-shadow: 0 0 0 10px rgba(40, 167, 69, 0); }
+        100% { box-shadow: 0 0 0 0 rgba(40, 167, 69, 0); }
+    }
+    
+    @keyframes pulse-yellow {
+        0% { box-shadow: 0 0 0 0 rgba(255, 193, 7, 0.7); }
+        70% { box-shadow: 0 0 0 10px rgba(255, 193, 7, 0); }
+        100% { box-shadow: 0 0 0 0 rgba(255, 193, 7, 0); }
+    }
+    
+    @keyframes pulse-red {
+        0% { box-shadow: 0 0 0 0 rgba(220, 53, 69, 0.7); }
+        70% { box-shadow: 0 0 0 10px rgba(220, 53, 69, 0); }
+        100% { box-shadow: 0 0 0 0 rgba(220, 53, 69, 0); }
+    }
+    
+    .metric-card {
+        background: white;
+        border-radius: 16px;
+        padding: 1.5rem;
+        box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+        border: 1px solid #f0f0f0;
+        transition: all 0.3s ease;
+        height: 100%;
+    }
+    
+    .metric-card:hover {
+        transform: translateY(-4px);
+        box-shadow: 0 8px 30px rgba(0, 0, 0, 0.12);
+    }
+    
+    [data-bs-theme="dark"] .metric-card {
+        background: #21262d;
+        border-color: rgba(255, 255, 255, 0.1);
+    }
+    
+    .metric-icon {
+        width: 60px;
+        height: 60px;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.5rem;
+        margin-bottom: 1rem;
+    }
+    
+    .metric-value {
+        font-size: 2rem;
+        font-weight: 700;
+        margin-bottom: 0.5rem;
+    }
+    
+    .metric-label {
+        color: #6c757d;
+        font-size: 0.9rem;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+    }
+    
+    .performance-chart {
+        height: 300px;
+        background: white;
+        border-radius: 16px;
+        padding: 1.5rem;
+        box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+        border: 1px solid #f0f0f0;
+    }
+    
+    [data-bs-theme="dark"] .performance-chart {
+        background: #21262d;
+        border-color: rgba(255, 255, 255, 0.1);
+    }
+    
+    .conversation-log {
+        max-height: 400px;
+        overflow-y: auto;
+        background: #f8f9fa;
+        border-radius: 12px;
+        padding: 1rem;
+    }
+    
+    [data-bs-theme="dark"] .conversation-log {
+        background: #1a1d20;
+    }
+    
+    .conversation-message {
+        margin-bottom: 1rem;
+        padding: 0.75rem;
+        border-radius: 8px;
+        position: relative;
+    }
+    
+    .conversation-message.user {
+        background: rgba(102, 126, 234, 0.1);
+        margin-left: 2rem;
+        border-left: 3px solid #667eea;
+    }
+    
+    .conversation-message.agent {
+        background: rgba(40, 167, 69, 0.1);
+        margin-right: 2rem;
+        border-left: 3px solid #28a745;
+    }
+    
+    .conversation-message.system {
+        background: rgba(255, 193, 7, 0.1);
+        border-left: 3px solid #ffc107;
+        font-style: italic;
+    }
+    
+    .message-header {
+        display: flex;
+        justify-content: between;
+        align-items: center;
+        margin-bottom: 0.5rem;
+        font-size: 0.85rem;
+    }
+    
+    .message-role {
+        font-weight: 600;
+        text-transform: capitalize;
+    }
+    
+    .message-timestamp {
+        color: #6c757d;
+        font-size: 0.75rem;
+    }
+    
+    .capability-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+        gap: 1rem;
+        margin-top: 1rem;
+    }
+    
+    .capability-item {
+        background: white;
+        border-radius: 12px;
+        padding: 1rem;
+        border: 1px solid #e9ecef;
+        text-align: center;
+        transition: all 0.3s ease;
+    }
+    
+    .capability-item:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+    }
+    
+    [data-bs-theme="dark"] .capability-item {
+        background: #21262d;
+        border-color: rgba(255, 255, 255, 0.1);
+    }
+    
+    .capability-icon {
+        width: 40px;
+        height: 40px;
+        border-radius: 50%;
+        background: linear-gradient(135deg, #667eea, #764ba2);
+        color: white;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        margin: 0 auto 0.5rem;
+    }
+    
+    .config-section {
+        background: white;
+        border-radius: 16px;
+        padding: 1.5rem;
+        box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+        border: 1px solid #f0f0f0;
+    }
+    
+    [data-bs-theme="dark"] .config-section {
+        background: #21262d;
+        border-color: rgba(255, 255, 255, 0.1);
+    }
+    
+    .config-item {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 0.75rem 0;
+        border-bottom: 1px solid #f0f0f0;
+    }
+    
+    .config-item:last-child {
+        border-bottom: none;
+    }
+    
+    [data-bs-theme="dark"] .config-item {
+        border-bottom-color: rgba(255, 255, 255, 0.1);
+    }
+    
+    .config-label {
+        font-weight: 500;
+        color: #495057;
+    }
+    
+    [data-bs-theme="dark"] .config-label {
+        color: #adb5bd;
+    }
+    
+    .config-value {
+        font-family: 'Courier New', monospace;
+        background: #f8f9fa;
+        padding: 0.25rem 0.5rem;
+        border-radius: 4px;
+        font-size: 0.9rem;
+    }
+    
+    [data-bs-theme="dark"] .config-value {
+        background: #1a1d20;
+    }
+    
+    .system-prompt {
+        background: #f8f9fa;
+        border-radius: 8px;
+        padding: 1rem;
+        font-family: 'Courier New', monospace;
+        font-size: 0.9rem;
+        line-height: 1.5;
+        white-space: pre-wrap;
+        max-height: 300px;
+        overflow-y: auto;
+    }
+    
+    [data-bs-theme="dark"] .system-prompt {
+        background: #1a1d20;
+    }
+    
+    .action-buttons {
+        display: flex;
+        gap: 1rem;
+        flex-wrap: wrap;
+    }
+    
+    .action-btn {
+        border-radius: 25px;
+        padding: 0.75rem 1.5rem;
+        font-weight: 600;
+        transition: all 0.3s ease;
+        border: none;
+    }
+    
+    .action-btn:hover {
+        transform: translateY(-2px);
+    }
+    
+    .btn-chat {
+        background: linear-gradient(135deg, #28a745, #20c997);
+        color: white;
+    }
+    
+    .btn-edit {
+        background: linear-gradient(135deg, #667eea, #764ba2);
+        color: white;
+    }
+    
+    .btn-logs {
+        background: linear-gradient(135deg, #ffc107, #fd7e14);
+        color: white;
+    }
+    
+    .btn-restart {
+        background: linear-gradient(135deg, #17a2b8, #138496);
+        color: white;
+    }
+    
+    .health-status {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        padding: 0.5rem 1rem;
+        border-radius: 25px;
+        font-weight: 600;
+        font-size: 0.9rem;
+    }
+    
+    .health-status.healthy {
+        background: rgba(40, 167, 69, 0.1);
+        color: #28a745;
+    }
+    
+    .health-status.warning {
+        background: rgba(255, 193, 7, 0.1);
+        color: #ffc107;
+    }
+    
+    .health-status.critical {
+        background: rgba(220, 53, 69, 0.1);
+        color: #dc3545;
+    }
+    
+    .health-dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: currentColor;
+    }
+    
+    .tab-content {
+        padding: 2rem 0;
+    }
+    
+    .nav-pills .nav-link {
+        border-radius: 25px;
+        padding: 0.75rem 1.5rem;
+        font-weight: 500;
+        transition: all 0.3s ease;
+    }
+    
+    .nav-pills .nav-link.active {
+        background: linear-gradient(135deg, #667eea, #764ba2);
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <!-- Agent Header -->
+    <div class="agent-header">
+        <div class="row align-items-center">
+            <div class="col-md-3 text-center">
+                <div class="agent-avatar-large">
+                    {% if agent.type == 'llm' %}
+                        <i class="bi bi-chat-dots"></i>
+                    {% elif agent.type == 'vision' %}
+                        <i class="bi bi-eye"></i>
+                    {% elif agent.type == 'code' %}
+                        <i class="bi bi-code-slash"></i>
+                    {% elif agent.type == 'data' %}
+                        <i class="bi bi-database"></i>
+                    {% else %}
+                        <i class="bi bi-robot"></i>
+                    {% endif %}
+                    
+                    <div class="status-indicator {{ agent.status }}">
+                        {% if agent.status == 'online' %}
+                            <i class="bi bi-check" style="font-size: 0.8rem;"></i>
+                        {% elif agent.status == 'busy' %}
+                            <i class="bi bi-hourglass-split" style="font-size: 0.8rem;"></i>
+                        {% elif agent.status == 'error' %}
+                            <i class="bi bi-exclamation" style="font-size: 0.8rem;"></i>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-6">
+                <h1 class="mb-2">{{ agent.name }}</h1>
+                <p class="mb-3 opacity-75">{{ agent.description or 'No description provided' }}</p>
+                <div class="d-flex align-items-center gap-3">
+                    <span class="badge bg-light text-dark px-3 py-2">{{ agent.type.upper() }}</span>
+                    <div class="health-status {{ agent.health_status }}">
+                        <div class="health-dot"></div>
+                        <span class="text-capitalize">{{ agent.health_status }}</span>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="action-buttons justify-content-end">
+                    <button class="btn action-btn btn-chat" onclick="chatWithAgent('{{ agent.id }}')">
+                        <i class="bi bi-chat-dots me-1"></i>
+                        Chat
+                    </button>
+                    <button class="btn action-btn btn-edit" onclick="editAgent('{{ agent.id }}')">
+                        <i class="bi bi-pencil me-1"></i>
+                        Edit
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Performance Metrics -->
+    <div class="row mb-4">
+        <div class="col-lg-3 col-md-6 mb-3">
+            <div class="metric-card">
+                <div class="metric-icon bg-primary bg-opacity-10 text-primary">
+                    <i class="bi bi-chat-square-dots"></i>
+                </div>
+                <div class="metric-value text-primary">{{ agent.total_conversations }}</div>
+                <div class="metric-label">Total Conversations</div>
+            </div>
+        </div>
+        <div class="col-lg-3 col-md-6 mb-3">
+            <div class="metric-card">
+                <div class="metric-icon bg-success bg-opacity-10 text-success">
+                    <i class="bi bi-graph-up"></i>
+                </div>
+                <div class="metric-value text-success">{{ agent.success_rate }}%</div>
+                <div class="metric-label">Success Rate</div>
+            </div>
+        </div>
+        <div class="col-lg-3 col-md-6 mb-3">
+            <div class="metric-card">
+                <div class="metric-icon bg-warning bg-opacity-10 text-warning">
+                    <i class="bi bi-clock"></i>
+                </div>
+                <div class="metric-value text-warning">{{ agent.avg_response_time }}ms</div>
+                <div class="metric-label">Avg Response Time</div>
+            </div>
+        </div>
+        <div class="col-lg-3 col-md-6 mb-3">
+            <div class="metric-card">
+                <div class="metric-icon bg-info bg-opacity-10 text-info">
+                    <i class="bi bi-arrow-up-circle"></i>
+                </div>
+                <div class="metric-value text-info">{{ agent.uptime }}%</div>
+                <div class="metric-label">Uptime</div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Navigation Tabs -->
+    <ul class="nav nav-pills mb-4" id="agent-tabs" role="tablist">
+        <li class="nav-item" role="presentation">
+            <button class="nav-link active" id="overview-tab" data-bs-toggle="pill" data-bs-target="#overview" type="button" role="tab">
+                <i class="bi bi-grid me-1"></i>
+                Overview
+            </button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link" id="configuration-tab" data-bs-toggle="pill" data-bs-target="#configuration" type="button" role="tab">
+                <i class="bi bi-gear me-1"></i>
+                Configuration
+            </button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link" id="conversations-tab" data-bs-toggle="pill" data-bs-target="#conversations" type="button" role="tab">
+                <i class="bi bi-chat-dots me-1"></i>
+                Conversations
+            </button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link" id="performance-tab" data-bs-toggle="pill" data-bs-target="#performance" type="button" role="tab">
+                <i class="bi bi-graph-up me-1"></i>
+                Performance
+            </button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link" id="logs-tab" data-bs-toggle="pill" data-bs-target="#logs" type="button" role="tab">
+                <i class="bi bi-file-text me-1"></i>
+                Logs
+            </button>
+        </li>
+    </ul>
+    
+    <!-- Tab Content -->
+    <div class="tab-content" id="agent-tab-content">
+        <!-- Overview Tab -->
+        <div class="tab-pane fade show active" id="overview" role="tabpanel">
+            <div class="row">
+                <div class="col-lg-8">
+                    <!-- Capabilities -->
+                    <div class="config-section mb-4">
+                        <h5 class="mb-3">
+                            <i class="bi bi-lightning me-2"></i>
+                            Capabilities
+                        </h5>
+                        <div class="capability-grid">
+                            {% for capability in agent.capabilities %}
+                            <div class="capability-item">
+                                <div class="capability-icon">
+                                    {% if capability == 'text_generation' %}
+                                        <i class="bi bi-pencil"></i>
+                                    {% elif capability == 'code_analysis' %}
+                                        <i class="bi bi-code-slash"></i>
+                                    {% elif capability == 'data_processing' %}
+                                        <i class="bi bi-database"></i>
+                                    {% elif capability == 'web_search' %}
+                                        <i class="bi bi-search"></i>
+                                    {% elif capability == 'file_operations' %}
+                                        <i class="bi bi-file-earmark"></i>
+                                    {% elif capability == 'api_integration' %}
+                                        <i class="bi bi-link"></i>
+                                    {% else %}
+                                        <i class="bi bi-gear"></i>
+                                    {% endif %}
+                                </div>
+                                <div class="fw-bold">{{ capability.replace('_', ' ').title() }}</div>
+                            </div>
+                            {% endfor %}
+                        </div>
+                    </div>
+                    
+                    <!-- System Prompt -->
+                    <div class="config-section">
+                        <h5 class="mb-3">
+                            <i class="bi bi-terminal me-2"></i>
+                            System Prompt
+                        </h5>
+                        <div class="system-prompt">{{ agent.system_prompt or 'No system prompt configured' }}</div>
+                    </div>
+                </div>
+                
+                <div class="col-lg-4">
+                    <!-- Quick Actions -->
+                    <div class="config-section mb-4">
+                        <h5 class="mb-3">
+                            <i class="bi bi-lightning-charge me-2"></i>
+                            Quick Actions
+                        </h5>
+                        <div class="d-grid gap-2">
+                            <button class="btn action-btn btn-chat" onclick="chatWithAgent('{{ agent.id }}')">
+                                <i class="bi bi-chat-dots me-2"></i>
+                                Start Conversation
+                            </button>
+                            <button class="btn action-btn btn-logs" onclick="viewLogs('{{ agent.id }}')">
+                                <i class="bi bi-file-text me-2"></i>
+                                View Logs
+                            </button>
+                            <button class="btn action-btn btn-restart" onclick="restartAgent('{{ agent.id }}')">
+                                <i class="bi bi-arrow-clockwise me-2"></i>
+                                Restart Agent
+                            </button>
+                            {% if agent.status == 'online' %}
+                            <button class="btn btn-outline-danger" onclick="stopAgent('{{ agent.id }}')">
+                                <i class="bi bi-stop-circle me-2"></i>
+                                Stop Agent
+                            </button>
+                            {% else %}
+                            <button class="btn btn-outline-success" onclick="startAgent('{{ agent.id }}')">
+                                <i class="bi bi-play-circle me-2"></i>
+                                Start Agent
+                            </button>
+                            {% endif %}
+                        </div>
+                    </div>
+                    
+                    <!-- Agent Info -->
+                    <div class="config-section">
+                        <h5 class="mb-3">
+                            <i class="bi bi-info-circle me-2"></i>
+                            Agent Information
+                        </h5>
+                        <div class="config-item">
+                            <span class="config-label">Created By</span>
+                            <span class="config-value">{{ agent.created_by }}</span>
+                        </div>
+                        <div class="config-item">
+                            <span class="config-label">Created At</span>
+                            <span class="config-value">{{ agent.created_at.strftime('%Y-%m-%d %H:%M') }}</span>
+                        </div>
+                        <div class="config-item">
+                            <span class="config-label">Last Modified</span>
+                            <span class="config-value">{{ agent.updated_at.strftime('%Y-%m-%d %H:%M') if agent.updated_at else 'Never' }}</span>
+                        </div>
+                        <div class="config-item">
+                            <span class="config-label">Last Active</span>
+                            <span class="config-value">{{ agent.last_active.strftime('%Y-%m-%d %H:%M') if agent.last_active else 'Never' }}</span>
+                        </div>
+                        <div class="config-item">
+                            <span class="config-label">Agent ID</span>
+                            <span class="config-value">{{ agent.id }}</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Configuration Tab -->
+        <div class="tab-pane fade" id="configuration" role="tabpanel">
+            <div class="row">
+                <div class="col-lg-6">
+                    <div class="config-section">
+                        <h5 class="mb-3">
+                            <i class="bi bi-cpu me-2"></i>
+                            Model Configuration
+                        </h5>
+                        <div class="config-item">
+                            <span class="config-label">Model</span>
+                            <span class="config-value">{{ agent.model }}</span>
+                        </div>
+                        <div class="config-item">
+                            <span class="config-label">Temperature</span>
+                            <span class="config-value">{{ agent.temperature }}</span>
+                        </div>
+                        <div class="config-item">
+                            <span class="config-label">Max Tokens</span>
+                            <span class="config-value">{{ agent.max_tokens }}</span>
+                        </div>
+                        <div class="config-item">
+                            <span class="config-label">Top P</span>
+                            <span class="config-value">{{ agent.top_p or 'Default' }}</span>
+                        </div>
+                        <div class="config-item">
+                            <span class="config-label">Frequency Penalty</span>
+                            <span class="config-value">{{ agent.frequency_penalty or 'Default' }}</span>
+                        </div>
+                        <div class="config-item">
+                            <span class="config-label">Presence Penalty</span>
+                            <span class="config-value">{{ agent.presence_penalty or 'Default' }}</span>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="col-lg-6">
+                    <div class="config-section">
+                        <h5 class="mb-3">
+                            <i class="bi bi-sliders me-2"></i>
+                            Runtime Configuration
+                        </h5>
+                        <div class="config-item">
+                            <span class="config-label">Timeout (seconds)</span>
+                            <span class="config-value">{{ agent.timeout or 30 }}</span>
+                        </div>
+                        <div class="config-item">
+                            <span class="config-label">Max Retries</span>
+                            <span class="config-value">{{ agent.max_retries or 3 }}</span>
+                        </div>
+                        <div class="config-item">
+                            <span class="config-label">Memory Enabled</span>
+                            <span class="config-value">{{ 'Yes' if agent.memory_enabled else 'No' }}</span>
+                        </div>
+                        <div class="config-item">
+                            <span class="config-label">Context Window</span>
+                            <span class="config-value">{{ agent.context_window or 'Default' }}</span>
+                        </div>
+                        <div class="config-item">
+                            <span class="config-label">Rate Limit</span>
+                            <span class="config-value">{{ agent.rate_limit or 'Unlimited' }}</span>
+                        </div>
+                        <div class="config-item">
+                            <span class="config-label">Auto-restart</span>
+                            <span class="config-value">{{ 'Enabled' if agent.auto_restart else 'Disabled' }}</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Conversations Tab -->
+        <div class="tab-pane fade" id="conversations" role="tabpanel">
+            <div class="config-section">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h5 class="mb-0">
+                        <i class="bi bi-chat-dots me-2"></i>
+                        Recent Conversations
+                    </h5>
+                    <button class="btn btn-outline-primary btn-sm" onclick="loadMoreConversations()">
+                        <i class="bi bi-arrow-clockwise me-1"></i>
+                        Refresh
+                    </button>
+                </div>
+                
+                <div class="conversation-log" id="conversation-log">
+                    {% if agent.conversations %}
+                        {% for conversation in agent.conversations[-10:] %}
+                        <div class="conversation-message {{ conversation.role }}">
+                            <div class="message-header">
+                                <span class="message-role">{{ conversation.role }}</span>
+                                <span class="message-timestamp">{{ conversation.timestamp.strftime('%Y-%m-%d %H:%M:%S') }}</span>
+                            </div>
+                            <div class="message-content">{{ conversation.content }}</div>
+                        </div>
+                        {% endfor %}
+                    {% else %}
+                        <div class="text-center text-muted py-4">
+                            <i class="bi bi-chat-dots display-4 opacity-25"></i>
+                            <p class="mt-2">No conversations yet</p>
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+        
+        <!-- Performance Tab -->
+        <div class="tab-pane fade" id="performance" role="tabpanel">
+            <div class="row">
+                <div class="col-12 mb-4">
+                    <div class="performance-chart">
+                        <h5 class="mb-3">
+                            <i class="bi bi-graph-up me-2"></i>
+                            Performance Over Time
+                        </h5>
+                        <canvas id="performance-chart" width="400" height="200"></canvas>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="row">
+                <div class="col-lg-6">
+                    <div class="config-section">
+                        <h5 class="mb-3">
+                            <i class="bi bi-speedometer2 me-2"></i>
+                            Response Time Metrics
+                        </h5>
+                        <div class="config-item">
+                            <span class="config-label">Average Response Time</span>
+                            <span class="config-value">{{ agent.avg_response_time }}ms</span>
+                        </div>
+                        <div class="config-item">
+                            <span class="config-label">Fastest Response</span>
+                            <span class="config-value">{{ agent.min_response_time or 'N/A' }}ms</span>
+                        </div>
+                        <div class="config-item">
+                            <span class="config-label">Slowest Response</span>
+                            <span class="config-value">{{ agent.max_response_time or 'N/A' }}ms</span>
+                        </div>
+                        <div class="config-item">
+                            <span class="config-label">95th Percentile</span>
+                            <span class="config-value">{{ agent.p95_response_time or 'N/A' }}ms</span>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="col-lg-6">
+                    <div class="config-section">
+                        <h5 class="mb-3">
+                            <i class="bi bi-bar-chart me-2"></i>
+                            Usage Statistics
+                        </h5>
+                        <div class="config-item">
+                            <span class="config-label">Total Requests</span>
+                            <span class="config-value">{{ agent.total_requests or 0 }}</span>
+                        </div>
+                        <div class="config-item">
+                            <span class="config-label">Successful Requests</span>
+                            <span class="config-value">{{ agent.successful_requests or 0 }}</span>
+                        </div>
+                        <div class="config-item">
+                            <span class="config-label">Failed Requests</span>
+                            <span class="config-value">{{ agent.failed_requests or 0 }}</span>
+                        </div>
+                        <div class="config-item">
+                            <span class="config-label">Error Rate</span>
+                            <span class="config-value">{{ agent.error_rate or 0 }}%</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Logs Tab -->
+        <div class="tab-pane fade" id="logs" role="tabpanel">
+            <div class="config-section">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h5 class="mb-0">
+                        <i class="bi bi-file-text me-2"></i>
+                        Agent Logs
+                    </h5>
+                    <div class="d-flex gap-2">
+                        <select class="form-select form-select-sm" id="log-level-filter">
+                            <option value="all">All Levels</option>
+                            <option value="error">Error</option>
+                            <option value="warning">Warning</option>
+                            <option value="info">Info</option>
+                            <option value="debug">Debug</option>
+                        </select>
+                        <button class="btn btn-outline-primary btn-sm" onclick="refreshLogs()">
+                            <i class="bi bi-arrow-clockwise"></i>
+                        </button>
+                        <button class="btn btn-outline-secondary btn-sm" onclick="downloadLogs()">
+                            <i class="bi bi-download"></i>
+                        </button>
+                    </div>
+                </div>
+                
+                <div class="conversation-log" id="agent-logs" style="max-height: 500px; font-family: 'Courier New', monospace; font-size: 0.85rem;">
+                    <!-- Logs will be loaded dynamically -->
+                    <div class="text-center text-muted py-4">
+                        <i class="bi bi-file-text display-4 opacity-25"></i>
+                        <p class="mt-2">Loading logs...</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+    // Initialize performance chart
+    const ctx = document.getElementById('performance-chart').getContext('2d');
+    const performanceChart = new Chart(ctx, {
+        type: 'line',
+        data: {
+            labels: [], // Will be populated with timestamps
+            datasets: [{
+                label: 'Response Time (ms)',
+                data: [],
+                borderColor: '#667eea',
+                backgroundColor: 'rgba(102, 126, 234, 0.1)',
+                tension: 0.4
+            }, {
+                label: 'Success Rate (%)',
+                data: [],
+                borderColor: '#28a745',
+                backgroundColor: 'rgba(40, 167, 69, 0.1)',
+                tension: 0.4,
+                yAxisID: 'y1'
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: {
+                y: {
+                    type: 'linear',
+                    display: true,
+                    position: 'left',
+                    title: {
+                        display: true,
+                        text: 'Response Time (ms)'
+                    }
+                },
+                y1: {
+                    type: 'linear',
+                    display: true,
+                    position: 'right',
+                    title: {
+                        display: true,
+                        text: 'Success Rate (%)'
+                    },
+                    grid: {
+                        drawOnChartArea: false,
+                    },
+                }
+            },
+            plugins: {
+                legend: {
+                    display: true
+                }
+            }
+        }
+    });
+    
+    // Load performance data
+    function loadPerformanceData() {
+        fetch(`/api/agents/{{ agent.id }}/performance`)
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                performanceChart.data.labels = data.timestamps;
+                performanceChart.data.datasets[0].data = data.response_times;
+                performanceChart.data.datasets[1].data = data.success_rates;
+                performanceChart.update();
+            }
+        })
+        .catch(error => {
+            console.error('Error loading performance data:', error);
+        });
+    }
+    
+    // Load logs
+    function loadLogs() {
+        const level = document.getElementById('log-level-filter').value;
+        fetch(`/api/agents/{{ agent.id }}/logs?level=${level}`)
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                displayLogs(data.logs);
+            }
+        })
+        .catch(error => {
+            console.error('Error loading logs:', error);
+        });
+    }
+    
+    function displayLogs(logs) {
+        const logsContainer = document.getElementById('agent-logs');
+        if (logs.length === 0) {
+            logsContainer.innerHTML = `
+                <div class="text-center text-muted py-4">
+                    <i class="bi bi-file-text display-4 opacity-25"></i>
+                    <p class="mt-2">No logs found</p>
+                </div>
+            `;
+            return;
+        }
+        
+        logsContainer.innerHTML = logs.map(log => `
+            <div class="log-entry mb-2 p-2 rounded" style="background: ${getLogColor(log.level)}">
+                <div class="d-flex justify-content-between align-items-start">
+                    <span class="badge bg-${getLogBadgeColor(log.level)} me-2">${log.level.toUpperCase()}</span>
+                    <small class="text-muted">${new Date(log.timestamp).toLocaleString()}</small>
+                </div>
+                <div class="mt-1">${log.message}</div>
+                ${log.details ? `<details class="mt-1"><summary>Details</summary><pre class="mt-1 mb-0">${log.details}</pre></details>` : ''}
+            </div>
+        `).join('');
+    }
+    
+    function getLogColor(level) {
+        switch(level) {
+            case 'error': return 'rgba(220, 53, 69, 0.1)';
+            case 'warning': return 'rgba(255, 193, 7, 0.1)';
+            case 'info': return 'rgba(13, 202, 240, 0.1)';
+            case 'debug': return 'rgba(108, 117, 125, 0.1)';
+            default: return 'rgba(0, 0, 0, 0.05)';
+        }
+    }
+    
+    function getLogBadgeColor(level) {
+        switch(level) {
+            case 'error': return 'danger';
+            case 'warning': return 'warning';
+            case 'info': return 'info';
+            case 'debug': return 'secondary';
+            default: return 'light';
+        }
+    }
+    
+    function refreshLogs() {
+        loadLogs();
+    }
+    
+    function downloadLogs() {
+        window.open(`/api/agents/{{ agent.id }}/logs/download`, '_blank');
+    }
+    
+    // Agent actions
+    function chatWithAgent(agentId) {
+        window.open(`/agents/${agentId}/chat`, '_blank');
+    }
+    
+    function editAgent(agentId) {
+        window.location.href = `/agents/${agentId}/edit`;
+    }
+    
+    function startAgent(agentId) {
+        updateAgentStatus(agentId, 'start');
+    }
+    
+    function stopAgent(agentId) {
+        updateAgentStatus(agentId, 'stop');
+    }
+    
+    function restartAgent(agentId) {
+        updateAgentStatus(agentId, 'restart');
+    }
+    
+    function updateAgentStatus(agentId, action) {
+        fetch(`/api/agents/${agentId}/${action}`, {
+            method: 'POST'
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                showNotification(`Agent ${action}ed successfully`, 'success');
+                location.reload();
+            } else {
+                showNotification(`Failed to ${action} agent`, 'error');
+            }
+        })
+        .catch(error => {
+            console.error(`Error ${action}ing agent:`, error);
+            showNotification(`Error ${action}ing agent`, 'error');
+        });
+    }
+    
+    function viewLogs(agentId) {
+        document.getElementById('logs-tab').click();
+    }
+    
+    function loadMoreConversations() {
+        fetch(`/api/agents/{{ agent.id }}/conversations`)
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                displayConversations(data.conversations);
+            }
+        })
+        .catch(error => {
+            console.error('Error loading conversations:', error);
+        });
+    }
+    
+    function displayConversations(conversations) {
+        const container = document.getElementById('conversation-log');
+        if (conversations.length === 0) {
+            container.innerHTML = `
+                <div class="text-center text-muted py-4">
+                    <i class="bi bi-chat-dots display-4 opacity-25"></i>
+                    <p class="mt-2">No conversations yet</p>
+                </div>
+            `;
+            return;
+        }
+        
+        container.innerHTML = conversations.map(conv => `
+            <div class="conversation-message ${conv.role}">
+                <div class="message-header">
+                    <span class="message-role">${conv.role}</span>
+                    <span class="message-timestamp">${new Date(conv.timestamp).toLocaleString()}</span>
+                </div>
+                <div class="message-content">${conv.content}</div>
+            </div>
+        `).join('');
+    }
+    
+    function showNotification(message, type) {
+        // Create and show toast notification
+        const toast = document.createElement('div');
+        toast.className = `toast align-items-center text-white bg-${type === 'error' ? 'danger' : type === 'warning' ? 'warning' : type === 'success' ? 'success' : 'primary'} border-0`;
+        toast.innerHTML = `
+            <div class="d-flex">
+                <div class="toast-body">${message}</div>
+                <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast"></button>
+            </div>
+        `;
+        
+        document.getElementById('toast-container').appendChild(toast);
+        const bsToast = new bootstrap.Toast(toast);
+        bsToast.show();
+        
+        toast.addEventListener('hidden.bs.toast', () => {
+            toast.remove();
+        });
+    }
+    
+    // Initialize on page load
+    document.addEventListener('DOMContentLoaded', function() {
+        loadPerformanceData();
+        
+        // Load logs when logs tab is shown
+        document.getElementById('logs-tab').addEventListener('shown.bs.tab', function() {
+            loadLogs();
+        });
+        
+        // Filter logs when level changes
+        document.getElementById('log-level-filter').addEventListener('change', function() {
+            loadLogs();
+        });
+    });
+    
+    // Real-time updates
+    if (typeof io !== 'undefined') {
+        const socket = io();
+        
+        socket.on('agent_status_update', function(data) {
+            if (data.agent_id === '{{ agent.id }}') {
+                location.reload();
+            }
+        });
+        
+        socket.on('agent_metrics_update', function(data) {
+            if (data.agent_id === '{{ agent.id }}') {
+                // Update metrics in real-time
+                loadPerformanceData();
+            }
+        });
+    }
+</script>
+{% endblock %}

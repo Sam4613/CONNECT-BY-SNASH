@@ -1,0 +1,297 @@
+# Plugin System Configuration for Connect by Snash Framework
+# This file defines plugin settings, connections, and configurations
+
+# Global plugin system settings
+plugin_system:
+  auto_discovery: true
+  health_check_interval: 300  # seconds
+  max_error_count: 5
+  plugin_paths:
+    - "src/plugins"
+    - "~/.connect_by_snash/plugins"
+    - "/opt/connect_by_snash/plugins"
+
+# LLM Provider Plugins Configuration
+llm_providers:
+  openai:
+    enabled: true
+    config:
+      api_key: "${OPENAI_API_KEY}"  # Environment variable
+      base_url: "https://api.openai.com/v1"
+      timeout: 30
+      max_retries: 3
+      default_model: "gpt-4"
+      models:
+        - "gpt-4"
+        - "gpt-4-turbo"
+        - "gpt-3.5-turbo"
+        - "text-embedding-ada-002"
+  
+  anthropic:
+    enabled: true
+    config:
+      api_key: "${ANTHROPIC_API_KEY}"
+      base_url: "https://api.anthropic.com"
+      timeout: 30
+      max_retries: 3
+      default_model: "claude-3-sonnet-20240229"
+      models:
+        - "claude-3-opus-20240229"
+        - "claude-3-sonnet-20240229"
+        - "claude-3-haiku-20240307"
+  
+  ollama:
+    enabled: false  # Enable for local development
+    config:
+      base_url: "http://localhost:11434"
+      timeout: 60
+      models:
+        - "llama2"
+        - "codellama"
+        - "mistral"
+        - "neural-chat"
+
+# Agent Extension Plugins Configuration
+agent_extensions:
+  code_analysis:
+    enabled: true
+    config:
+      supported_languages:
+        - "python"
+        - "javascript"
+        - "typescript"
+        - "java"
+        - "go"
+        - "rust"
+      analysis_tools:
+        - "ast_parser"
+        - "complexity_analyzer"
+        - "security_scanner"
+      max_file_size: 1048576  # 1MB
+  
+  data_analysis:
+    enabled: true
+    config:
+      supported_formats:
+        - "csv"
+        - "json"
+        - "parquet"
+        - "excel"
+      max_dataset_size: 104857600  # 100MB
+      visualization_types:
+        - "line_chart"
+        - "bar_chart"
+        - "scatter_plot"
+        - "histogram"
+        - "heatmap"
+  
+  web_search:
+    enabled: true
+    config:
+      search_engines:
+        - name: "google"
+          api_key: "${GOOGLE_SEARCH_API_KEY}"
+          cx: "${GOOGLE_SEARCH_CX}"
+        - name: "bing"
+          api_key: "${BING_SEARCH_API_KEY}"
+      max_results: 10
+      timeout: 15
+      content_extraction:
+        enabled: true
+        max_content_length: 10000
+
+# Workflow Component Plugins Configuration
+workflow_components:
+  data_transform:
+    enabled: true
+    config:
+      max_data_size: 52428800  # 50MB
+      supported_operations:
+        - "json_extract"
+        - "json_transform"
+        - "filter_data"
+        - "aggregate_data"
+      template_engine: "jinja2"
+  
+  notifications:
+    enabled: true
+    config:
+      email:
+        smtp_server: "${SMTP_SERVER}"
+        smtp_port: 587
+        username: "${SMTP_USERNAME}"
+        password: "${SMTP_PASSWORD}"
+        use_tls: true
+      slack:
+        webhook_url: "${SLACK_WEBHOOK_URL}"
+        default_channel: "#alerts"
+      webhook:
+        timeout: 30
+        max_retries: 3
+  
+  conditionals:
+    enabled: true
+    config:
+      max_loop_iterations: 1000
+      expression_timeout: 5
+      supported_operators:
+        - "=="
+        - "!="
+        - ">"
+        - "<"
+        - ">="
+        - "<="
+        - "contains"
+        - "not_contains"
+
+# Integration Plugins Configuration
+integrations:
+  database:
+    enabled: true
+    connections:
+      postgres_main:
+        type: "postgresql"
+        host: "${DB_HOST}"
+        port: 5432
+        database: "${DB_NAME}"
+        username: "${DB_USERNAME}"
+        password: "${DB_PASSWORD}"
+        pool_size: 10
+        timeout: 30
+      
+      redis_cache:
+        type: "redis"
+        host: "${REDIS_HOST}"
+        port: 6379
+        password: "${REDIS_PASSWORD}"
+        db: 0
+        timeout: 10
+      
+      mongodb_docs:
+        type: "mongodb"
+        uri: "${MONGODB_URI}"
+        database: "documents"
+        timeout: 30
+  
+  api_services:
+    enabled: true
+    connections:
+      rest_api:
+        name: "External REST API"
+        endpoint: "https://api.example.com"
+        auth_type: "bearer_token"
+        credentials:
+          token: "${API_TOKEN}"
+        headers:
+          "User-Agent": "Connect-by-Snash/1.0"
+        timeout: 30
+      
+      graphql_api:
+        name: "GraphQL API"
+        endpoint: "https://api.example.com/graphql"
+        auth_type: "api_key"
+        credentials:
+          api_key: "${GRAPHQL_API_KEY}"
+          key_header: "X-API-Key"
+        timeout: 45
+  
+  slack:
+    enabled: true
+    connections:
+      main_workspace:
+        name: "Main Slack Workspace"
+        auth_type: "bearer_token"
+        credentials:
+          bot_token: "${SLACK_BOT_TOKEN}"
+          user_token: "${SLACK_USER_TOKEN}"
+        default_channel: "#general"
+        timeout: 30
+
+# Custom Plugin Configurations
+custom_plugins:
+  # Example custom plugin configuration
+  example_plugin:
+    enabled: false
+    config:
+      custom_setting: "value"
+      timeout: 30
+
+# Plugin Security Settings
+security:
+  # Allowed plugin sources
+  allowed_sources:
+    - "official"  # Official Connect by Snash plugins
+    - "verified"  # Verified third-party plugins
+    - "local"     # Local development plugins
+  
+  # Plugin sandboxing (future feature)
+  sandboxing:
+    enabled: false
+    resource_limits:
+      memory: "512MB"
+      cpu: "1.0"
+      network: true
+      filesystem: "read-only"
+  
+  # Plugin signing verification (future feature)
+  signature_verification:
+    enabled: false
+    trusted_keys: []
+
+# Plugin Marketplace Settings (future feature)
+marketplace:
+  enabled: false
+  registry_url: "https://plugins.connectbysnash.com"
+  auto_update: false
+  update_check_interval: 86400  # 24 hours
+
+# Development Settings
+development:
+  # Enable plugin hot-reloading in development
+  hot_reload: true
+  
+  # Plugin development mode
+  dev_mode: false
+  
+  # Debug logging for plugins
+  debug_logging: false
+  
+  # Plugin performance profiling
+  profiling:
+    enabled: false
+    output_dir: "logs/plugin_profiles"
+
+# Monitoring and Analytics
+monitoring:
+  # Plugin performance metrics
+  metrics:
+    enabled: true
+    collection_interval: 60  # seconds
+    retention_days: 30
+  
+  # Plugin usage analytics
+  analytics:
+    enabled: true
+    anonymous: true
+  
+  # Error reporting
+  error_reporting:
+    enabled: true
+    max_errors_per_plugin: 100
+    error_retention_days: 7
+
+# Backup and Recovery
+backup:
+  # Plugin configuration backup
+  config_backup:
+    enabled: true
+    backup_interval: 86400  # 24 hours
+    retention_days: 30
+    backup_location: "backups/plugin_configs"
+  
+  # Plugin state backup
+  state_backup:
+    enabled: true
+    backup_interval: 3600  # 1 hour
+    retention_days: 7
+    backup_location: "backups/plugin_states"

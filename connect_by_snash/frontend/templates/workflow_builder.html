@@ -1,0 +1,508 @@
+{% extends "index.html" %}
+
+{% block title %}Workflow Builder - Connect by Snash{% endblock %}
+
+{% block extra_head %}
+<!-- Workflow Builder Specific CSS -->
+<link href="{{ url_for('static', filename='css/workflow-builder.css') }}" rel="stylesheet">
+<link href="{{ url_for('static', filename='css/node-editor.css') }}" rel="stylesheet">
+
+<!-- D3.js for advanced visualizations -->
+<script src="https://d3js.org/d3.v7.min.js"></script>
+
+<!-- Fabric.js for canvas manipulation -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/fabric.js/5.3.0/fabric.min.js"></script>
+
+<!-- Monaco Editor for code editing -->
+<script src="https://cdn.jsdelivr.net/npm/monaco-editor@0.44.0/min/vs/loader.js"></script>
+{% endblock %}
+
+{% block content %}
+<div class="workflow-builder-container">
+    <!-- Toolbar -->
+    <div class="workflow-toolbar bg-light border-bottom p-3">
+        <div class="d-flex justify-content-between align-items-center">
+            <div class="d-flex align-items-center gap-3">
+                <h4 class="mb-0">
+                    <i class="bi bi-diagram-3 text-primary"></i>
+                    Workflow Builder
+                </h4>
+                <div class="btn-group" role="group">
+                    <button type="button" class="btn btn-outline-primary" id="new-workflow">
+                        <i class="bi bi-file-plus"></i> New
+                    </button>
+                    <button type="button" class="btn btn-outline-primary" id="save-workflow">
+                        <i class="bi bi-save"></i> Save
+                    </button>
+                    <button type="button" class="btn btn-outline-primary" id="load-workflow">
+                        <i class="bi bi-folder-open"></i> Load
+                    </button>
+                </div>
+            </div>
+            
+            <div class="d-flex align-items-center gap-3">
+                <!-- Workflow Controls -->
+                <div class="btn-group" role="group">
+                    <button type="button" class="btn btn-success" id="run-workflow">
+                        <i class="bi bi-play-fill"></i> Run
+                    </button>
+                    <button type="button" class="btn btn-warning" id="pause-workflow" disabled>
+                        <i class="bi bi-pause-fill"></i> Pause
+                    </button>
+                    <button type="button" class="btn btn-danger" id="stop-workflow" disabled>
+                        <i class="bi bi-stop-fill"></i> Stop
+                    </button>
+                </div>
+                
+                <!-- View Controls -->
+                <div class="btn-group" role="group">
+                    <button type="button" class="btn btn-outline-secondary" id="zoom-in">
+                        <i class="bi bi-zoom-in"></i>
+                    </button>
+                    <button type="button" class="btn btn-outline-secondary" id="zoom-out">
+                        <i class="bi bi-zoom-out"></i>
+                    </button>
+                    <button type="button" class="btn btn-outline-secondary" id="fit-to-screen">
+                        <i class="bi bi-arrows-fullscreen"></i>
+                    </button>
+                </div>
+                
+                <!-- Settings -->
+                <button type="button" class="btn btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#workflow-settings">
+                    <i class="bi bi-gear"></i>
+                </button>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Main Content Area -->
+    <div class="workflow-content d-flex">
+        <!-- Left Sidebar - Node Palette -->
+        <div class="node-palette bg-white border-end" style="width: 300px;">
+            <div class="p-3">
+                <h6 class="fw-bold mb-3">Components</h6>
+                
+                <!-- Search Nodes -->
+                <div class="mb-3">
+                    <input type="text" class="form-control" id="node-search" placeholder="Search components...">
+                </div>
+                
+                <!-- Node Categories -->
+                <div class="accordion" id="node-categories">
+                    <!-- AI Agents -->
+                    <div class="accordion-item">
+                        <h2 class="accordion-header">
+                            <button class="accordion-button" type="button" data-bs-toggle="collapse" data-bs-target="#ai-agents">
+                                <i class="bi bi-robot me-2"></i> AI Agents
+                            </button>
+                        </h2>
+                        <div id="ai-agents" class="accordion-collapse collapse show">
+                            <div class="accordion-body p-2">
+                                <div class="node-item" data-node-type="llm-agent" draggable="true">
+                                    <div class="node-preview">
+                                        <i class="bi bi-chat-dots"></i>
+                                        <span>LLM Agent</span>
+                                    </div>
+                                </div>
+                                <div class="node-item" data-node-type="code-agent" draggable="true">
+                                    <div class="node-preview">
+                                        <i class="bi bi-code-slash"></i>
+                                        <span>Code Agent</span>
+                                    </div>
+                                </div>
+                                <div class="node-item" data-node-type="data-agent" draggable="true">
+                                    <div class="node-preview">
+                                        <i class="bi bi-database"></i>
+                                        <span>Data Agent</span>
+                                    </div>
+                                </div>
+                                <div class="node-item" data-node-type="web-agent" draggable="true">
+                                    <div class="node-preview">
+                                        <i class="bi bi-globe"></i>
+                                        <span>Web Agent</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Data Sources -->
+                    <div class="accordion-item">
+                        <h2 class="accordion-header">
+                            <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#data-sources">
+                                <i class="bi bi-database me-2"></i> Data Sources
+                            </button>
+                        </h2>
+                        <div id="data-sources" class="accordion-collapse collapse">
+                            <div class="accordion-body p-2">
+                                <div class="node-item" data-node-type="database" draggable="true">
+                                    <div class="node-preview">
+                                        <i class="bi bi-server"></i>
+                                        <span>Database</span>
+                                    </div>
+                                </div>
+                                <div class="node-item" data-node-type="api-source" draggable="true">
+                                    <div class="node-preview">
+                                        <i class="bi bi-cloud-arrow-down"></i>
+                                        <span>API Source</span>
+                                    </div>
+                                </div>
+                                <div class="node-item" data-node-type="file-source" draggable="true">
+                                    <div class="node-preview">
+                                        <i class="bi bi-file-earmark"></i>
+                                        <span>File Source</span>
+                                    </div>
+                                </div>
+                                <div class="node-item" data-node-type="webhook" draggable="true">
+                                    <div class="node-preview">
+                                        <i class="bi bi-arrow-down-circle"></i>
+                                        <span>Webhook</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Processing -->
+                    <div class="accordion-item">
+                        <h2 class="accordion-header">
+                            <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#processing">
+                                <i class="bi bi-cpu me-2"></i> Processing
+                            </button>
+                        </h2>
+                        <div id="processing" class="accordion-collapse collapse">
+                            <div class="accordion-body p-2">
+                                <div class="node-item" data-node-type="transform" draggable="true">
+                                    <div class="node-preview">
+                                        <i class="bi bi-arrow-left-right"></i>
+                                        <span>Transform</span>
+                                    </div>
+                                </div>
+                                <div class="node-item" data-node-type="filter" draggable="true">
+                                    <div class="node-preview">
+                                        <i class="bi bi-funnel"></i>
+                                        <span>Filter</span>
+                                    </div>
+                                </div>
+                                <div class="node-item" data-node-type="aggregate" draggable="true">
+                                    <div class="node-preview">
+                                        <i class="bi bi-collection"></i>
+                                        <span>Aggregate</span>
+                                    </div>
+                                </div>
+                                <div class="node-item" data-node-type="condition" draggable="true">
+                                    <div class="node-preview">
+                                        <i class="bi bi-question-diamond"></i>
+                                        <span>Condition</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Outputs -->
+                    <div class="accordion-item">
+                        <h2 class="accordion-header">
+                            <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#outputs">
+                                <i class="bi bi-arrow-up-circle me-2"></i> Outputs
+                            </button>
+                        </h2>
+                        <div id="outputs" class="accordion-collapse collapse">
+                            <div class="accordion-body p-2">
+                                <div class="node-item" data-node-type="email" draggable="true">
+                                    <div class="node-preview">
+                                        <i class="bi bi-envelope"></i>
+                                        <span>Email</span>
+                                    </div>
+                                </div>
+                                <div class="node-item" data-node-type="notification" draggable="true">
+                                    <div class="node-preview">
+                                        <i class="bi bi-bell"></i>
+                                        <span>Notification</span>
+                                    </div>
+                                </div>
+                                <div class="node-item" data-node-type="api-output" draggable="true">
+                                    <div class="node-preview">
+                                        <i class="bi bi-cloud-arrow-up"></i>
+                                        <span>API Output</span>
+                                    </div>
+                                </div>
+                                <div class="node-item" data-node-type="file-output" draggable="true">
+                                    <div class="node-preview">
+                                        <i class="bi bi-file-earmark-arrow-up"></i>
+                                        <span>File Output</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Center - Canvas Area -->
+        <div class="canvas-area flex-grow-1 position-relative">
+            <!-- Canvas Container -->
+            <div id="workflow-canvas" class="workflow-canvas">
+                <svg id="workflow-svg" width="100%" height="100%">
+                    <defs>
+                        <!-- Arrow markers for connections -->
+                        <marker id="arrowhead" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+                            <polygon points="0 0, 10 3.5, 0 7" fill="#6c757d" />
+                        </marker>
+                        
+                        <!-- Gradient definitions -->
+                        <linearGradient id="nodeGradient" x1="0%" y1="0%" x2="0%" y2="100%">
+                            <stop offset="0%" style="stop-color:#ffffff;stop-opacity:1" />
+                            <stop offset="100%" style="stop-color:#f8f9fa;stop-opacity:1" />
+                        </linearGradient>
+                    </defs>
+                    
+                    <!-- Grid pattern -->
+                    <pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse">
+                        <path d="M 20 0 L 0 0 0 20" fill="none" stroke="#e9ecef" stroke-width="1"/>
+                    </pattern>
+                    <rect width="100%" height="100%" fill="url(#grid)" />
+                    
+                    <!-- Workflow elements will be added here dynamically -->
+                    <g id="connections-layer"></g>
+                    <g id="nodes-layer"></g>
+                </svg>
+            </div>
+            
+            <!-- Canvas Controls -->
+            <div class="canvas-controls position-absolute top-0 end-0 m-3">
+                <div class="btn-group-vertical" role="group">
+                    <button type="button" class="btn btn-light btn-sm" id="canvas-zoom-in">
+                        <i class="bi bi-plus"></i>
+                    </button>
+                    <button type="button" class="btn btn-light btn-sm" id="canvas-zoom-out">
+                        <i class="bi bi-dash"></i>
+                    </button>
+                    <button type="button" class="btn btn-light btn-sm" id="canvas-reset">
+                        <i class="bi bi-arrow-clockwise"></i>
+                    </button>
+                </div>
+            </div>
+            
+            <!-- Minimap -->
+            <div class="minimap position-absolute bottom-0 end-0 m-3 bg-white border rounded" style="width: 200px; height: 150px;">
+                <canvas id="minimap-canvas" width="200" height="150"></canvas>
+            </div>
+        </div>
+        
+        <!-- Right Sidebar - Properties Panel -->
+        <div class="properties-panel bg-white border-start" style="width: 350px;">
+            <div class="p-3">
+                <h6 class="fw-bold mb-3">Properties</h6>
+                
+                <!-- No Selection State -->
+                <div id="no-selection" class="text-center text-muted py-5">
+                    <i class="bi bi-cursor display-4 mb-3"></i>
+                    <p>Select a node to view its properties</p>
+                </div>
+                
+                <!-- Node Properties -->
+                <div id="node-properties" class="d-none">
+                    <form id="node-properties-form">
+                        <!-- Basic Properties -->
+                        <div class="mb-3">
+                            <label class="form-label fw-bold">Basic Information</label>
+                            <div class="mb-2">
+                                <label for="node-name" class="form-label">Name</label>
+                                <input type="text" class="form-control" id="node-name" placeholder="Node name">
+                            </div>
+                            <div class="mb-2">
+                                <label for="node-description" class="form-label">Description</label>
+                                <textarea class="form-control" id="node-description" rows="2" placeholder="Node description"></textarea>
+                            </div>
+                        </div>
+                        
+                        <!-- Type-specific Properties -->
+                        <div id="type-specific-properties">
+                            <!-- Will be populated based on node type -->
+                        </div>
+                        
+                        <!-- Advanced Settings -->
+                        <div class="accordion mt-3" id="advanced-settings">
+                            <div class="accordion-item">
+                                <h2 class="accordion-header">
+                                    <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#advanced-collapse">
+                                        Advanced Settings
+                                    </button>
+                                </h2>
+                                <div id="advanced-collapse" class="accordion-collapse collapse">
+                                    <div class="accordion-body">
+                                        <div class="mb-2">
+                                            <label for="node-timeout" class="form-label">Timeout (seconds)</label>
+                                            <input type="number" class="form-control" id="node-timeout" value="30">
+                                        </div>
+                                        <div class="mb-2">
+                                            <label for="node-retries" class="form-label">Max Retries</label>
+                                            <input type="number" class="form-control" id="node-retries" value="3">
+                                        </div>
+                                        <div class="form-check">
+                                            <input class="form-check-input" type="checkbox" id="node-enabled" checked>
+                                            <label class="form-check-label" for="node-enabled">
+                                                Enabled
+                                            </label>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- Action Buttons -->
+                        <div class="mt-3 d-grid gap-2">
+                            <button type="button" class="btn btn-primary" id="apply-properties">
+                                <i class="bi bi-check"></i> Apply Changes
+                            </button>
+                            <button type="button" class="btn btn-outline-danger" id="delete-node">
+                                <i class="bi bi-trash"></i> Delete Node
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Bottom Panel - Execution Log -->
+    <div class="execution-panel bg-light border-top" style="height: 200px;">
+        <div class="d-flex justify-content-between align-items-center p-2 border-bottom">
+            <h6 class="mb-0 fw-bold">Execution Log</h6>
+            <div class="btn-group btn-group-sm" role="group">
+                <button type="button" class="btn btn-outline-secondary" id="clear-log">
+                    <i class="bi bi-trash"></i> Clear
+                </button>
+                <button type="button" class="btn btn-outline-secondary" id="export-log">
+                    <i class="bi bi-download"></i> Export
+                </button>
+            </div>
+        </div>
+        <div class="execution-log p-2" id="execution-log" style="height: calc(100% - 50px); overflow-y: auto;">
+            <div class="text-muted">No execution logs yet. Run a workflow to see logs here.</div>
+        </div>
+    </div>
+</div>
+
+<!-- Workflow Settings Modal -->
+<div class="modal fade" id="workflow-settings" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Workflow Settings</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <form id="workflow-settings-form">
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="workflow-name" class="form-label">Workflow Name</label>
+                                <input type="text" class="form-control" id="workflow-name" placeholder="My Workflow">
+                            </div>
+                            <div class="mb-3">
+                                <label for="workflow-description" class="form-label">Description</label>
+                                <textarea class="form-control" id="workflow-description" rows="3"></textarea>
+                            </div>
+                            <div class="mb-3">
+                                <label for="workflow-tags" class="form-label">Tags</label>
+                                <input type="text" class="form-control" id="workflow-tags" placeholder="tag1, tag2, tag3">
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="workflow-schedule" class="form-label">Schedule</label>
+                                <select class="form-select" id="workflow-schedule">
+                                    <option value="manual">Manual</option>
+                                    <option value="cron">Cron Expression</option>
+                                    <option value="interval">Interval</option>
+                                    <option value="webhook">Webhook Trigger</option>
+                                </select>
+                            </div>
+                            <div class="mb-3">
+                                <label for="workflow-priority" class="form-label">Priority</label>
+                                <select class="form-select" id="workflow-priority">
+                                    <option value="low">Low</option>
+                                    <option value="normal" selected>Normal</option>
+                                    <option value="high">High</option>
+                                    <option value="critical">Critical</option>
+                                </select>
+                            </div>
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" id="workflow-enabled" checked>
+                                <label class="form-check-label" for="workflow-enabled">
+                                    Enabled
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-primary" id="save-workflow-settings">Save Settings</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Node Template Modal -->
+<div class="modal fade" id="node-template-modal" tabindex="-1">
+    <div class="modal-dialog modal-xl">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Node Configuration</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div id="node-template-content">
+                    <!-- Dynamic content based on node type -->
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-primary" id="save-node-config">Save Configuration</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="{{ url_for('static', filename='js/workflow-builder.js') }}"></script>
+<script src="{{ url_for('static', filename='js/node-editor.js') }}"></script>
+<script src="{{ url_for('static', filename='js/canvas-manager.js') }}"></script>
+<script src="{{ url_for('static', filename='js/workflow-execution.js') }}"></script>
+
+<script>
+// Initialize Workflow Builder
+document.addEventListener('DOMContentLoaded', function() {
+    const workflowBuilder = new WorkflowBuilder({
+        canvasId: 'workflow-svg',
+        minimapId: 'minimap-canvas',
+        propertiesPanelId: 'node-properties',
+        executionLogId: 'execution-log'
+    });
+    
+    // Make it globally accessible
+    window.workflowBuilder = workflowBuilder;
+    
+    // Initialize WebSocket connection for real-time updates
+    const socket = io('/workflows');
+    
+    socket.on('workflow_status', function(data) {
+        workflowBuilder.updateWorkflowStatus(data);
+    });
+    
+    socket.on('node_execution', function(data) {
+        workflowBuilder.updateNodeExecution(data);
+    });
+    
+    socket.on('execution_log', function(data) {
+        workflowBuilder.addExecutionLog(data);
+    });
+});
+</script>
+{% endblock %}

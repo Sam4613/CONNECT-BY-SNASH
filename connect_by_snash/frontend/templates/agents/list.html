@@ -1,0 +1,1188 @@
+{% extends "base.html" %}
+
+{% block title %}AI Agents - Connect by Snash{% endblock %}
+
+{% block extra_head %}
+<style>
+    .agent-card {
+        transition: all 0.3s ease;
+        border: 1px solid #e9ecef;
+        border-radius: 16px;
+        overflow: hidden;
+        position: relative;
+    }
+    
+    .agent-card:hover {
+        transform: translateY(-4px);
+        box-shadow: 0 12px 35px rgba(0, 0, 0, 0.1);
+        border-color: #667eea;
+    }
+    
+    [data-bs-theme="dark"] .agent-card {
+        border-color: rgba(255, 255, 255, 0.1);
+        background: #21262d;
+    }
+    
+    .agent-avatar {
+        width: 80px;
+        height: 80px;
+        border-radius: 50%;
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 2rem;
+        color: white;
+        margin: 0 auto 1rem;
+        position: relative;
+        overflow: hidden;
+    }
+    
+    .agent-avatar::before {
+        content: '';
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        background: radial-gradient(circle at 30% 30%, rgba(255, 255, 255, 0.3), transparent 50%);
+    }
+    
+    .agent-status {
+        position: absolute;
+        bottom: 5px;
+        right: 5px;
+        width: 20px;
+        height: 20px;
+        border-radius: 50%;
+        border: 3px solid white;
+    }
+    
+    .agent-status.online {
+        background: #28a745;
+        box-shadow: 0 0 0 2px rgba(40, 167, 69, 0.3);
+    }
+    
+    .agent-status.busy {
+        background: #ffc107;
+        box-shadow: 0 0 0 2px rgba(255, 193, 7, 0.3);
+    }
+    
+    .agent-status.offline {
+        background: #6c757d;
+    }
+    
+    .agent-status.error {
+        background: #dc3545;
+        box-shadow: 0 0 0 2px rgba(220, 53, 69, 0.3);
+    }
+    
+    .agent-type-badge {
+        position: absolute;
+        top: 1rem;
+        right: 1rem;
+        background: rgba(255, 255, 255, 0.9);
+        color: #333;
+        padding: 0.25rem 0.75rem;
+        border-radius: 20px;
+        font-size: 0.7rem;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+    }
+    
+    [data-bs-theme="dark"] .agent-type-badge {
+        background: rgba(0, 0, 0, 0.7);
+        color: #fff;
+    }
+    
+    .agent-capabilities {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+        margin: 1rem 0;
+    }
+    
+    .capability-tag {
+        background: rgba(102, 126, 234, 0.1);
+        color: #667eea;
+        padding: 0.25rem 0.75rem;
+        border-radius: 15px;
+        font-size: 0.75rem;
+        font-weight: 500;
+        border: 1px solid rgba(102, 126, 234, 0.2);
+    }
+    
+    .agent-metrics {
+        background: #f8f9fa;
+        border-radius: 12px;
+        padding: 1rem;
+        margin-top: 1rem;
+    }
+    
+    [data-bs-theme="dark"] .agent-metrics {
+        background: #1a1d20;
+    }
+    
+    .metric-item {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 0.5rem 0;
+        border-bottom: 1px solid rgba(0, 0, 0, 0.05);
+    }
+    
+    .metric-item:last-child {
+        border-bottom: none;
+    }
+    
+    [data-bs-theme="dark"] .metric-item {
+        border-bottom-color: rgba(255, 255, 255, 0.05);
+    }
+    
+    .metric-label {
+        font-size: 0.85rem;
+        color: #6c757d;
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+    }
+    
+    .metric-value {
+        font-weight: 600;
+        font-size: 0.9rem;
+    }
+    
+    .agent-actions {
+        display: flex;
+        gap: 0.5rem;
+        opacity: 0;
+        transition: opacity 0.2s ease;
+        position: absolute;
+        top: 1rem;
+        left: 1rem;
+    }
+    
+    .agent-card:hover .agent-actions {
+        opacity: 1;
+    }
+    
+    .performance-indicator {
+        width: 100%;
+        height: 4px;
+        background: #e9ecef;
+        border-radius: 2px;
+        overflow: hidden;
+        margin-top: 0.5rem;
+    }
+    
+    .performance-bar {
+        height: 100%;
+        border-radius: 2px;
+        transition: width 0.3s ease;
+    }
+    
+    .performance-bar.excellent {
+        background: linear-gradient(90deg, #28a745, #20c997);
+    }
+    
+    .performance-bar.good {
+        background: linear-gradient(90deg, #28a745, #ffc107);
+    }
+    
+    .performance-bar.average {
+        background: linear-gradient(90deg, #ffc107, #fd7e14);
+    }
+    
+    .performance-bar.poor {
+        background: linear-gradient(90deg, #fd7e14, #dc3545);
+    }
+    
+    .agent-grid-controls {
+        display: flex;
+        justify-content: between;
+        align-items: center;
+        margin-bottom: 2rem;
+        gap: 1rem;
+    }
+    
+    .view-toggle {
+        display: flex;
+        border: 1px solid #e9ecef;
+        border-radius: 8px;
+        overflow: hidden;
+    }
+    
+    .view-toggle button {
+        border: none;
+        background: none;
+        padding: 0.5rem 1rem;
+        color: #6c757d;
+        transition: all 0.2s ease;
+    }
+    
+    .view-toggle button.active {
+        background: #667eea;
+        color: white;
+    }
+    
+    .agent-filters {
+        display: flex;
+        gap: 1rem;
+        flex-wrap: wrap;
+    }
+    
+    .filter-chip {
+        background: #f8f9fa;
+        border: 1px solid #e9ecef;
+        border-radius: 20px;
+        padding: 0.5rem 1rem;
+        font-size: 0.85rem;
+        cursor: pointer;
+        transition: all 0.2s ease;
+        user-select: none;
+    }
+    
+    .filter-chip:hover {
+        border-color: #667eea;
+        background: rgba(102, 126, 234, 0.1);
+    }
+    
+    .filter-chip.active {
+        background: #667eea;
+        color: white;
+        border-color: #667eea;
+    }
+    
+    [data-bs-theme="dark"] .filter-chip {
+        background: #21262d;
+        border-color: rgba(255, 255, 255, 0.1);
+    }
+    
+    .agent-search {
+        position: relative;
+        max-width: 300px;
+    }
+    
+    .agent-search .form-control {
+        padding-left: 2.5rem;
+        border-radius: 25px;
+    }
+    
+    .agent-search .search-icon {
+        position: absolute;
+        left: 0.75rem;
+        top: 50%;
+        transform: translateY(-50%);
+        color: #6c757d;
+        z-index: 5;
+    }
+    
+    .create-agent-btn {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        border: none;
+        border-radius: 25px;
+        padding: 0.75rem 2rem;
+        font-weight: 600;
+        transition: all 0.3s ease;
+    }
+    
+    .create-agent-btn:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 8px 25px rgba(102, 126, 234, 0.3);
+    }
+    
+    .agent-conversation {
+        max-height: 200px;
+        overflow-y: auto;
+        background: #f8f9fa;
+        border-radius: 8px;
+        padding: 0.75rem;
+        margin-top: 1rem;
+        font-size: 0.85rem;
+    }
+    
+    [data-bs-theme="dark"] .agent-conversation {
+        background: #1a1d20;
+    }
+    
+    .conversation-message {
+        margin-bottom: 0.5rem;
+        padding: 0.5rem;
+        border-radius: 6px;
+    }
+    
+    .conversation-message.user {
+        background: rgba(102, 126, 234, 0.1);
+        margin-left: 1rem;
+    }
+    
+    .conversation-message.agent {
+        background: rgba(40, 167, 69, 0.1);
+        margin-right: 1rem;
+    }
+    
+    .empty-state {
+        text-align: center;
+        padding: 4rem 2rem;
+        color: #6c757d;
+    }
+    
+    .empty-state-icon {
+        font-size: 4rem;
+        margin-bottom: 1rem;
+        opacity: 0.3;
+    }
+    
+    .agent-health-indicator {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        font-size: 0.8rem;
+    }
+    
+    .health-dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+    }
+    
+    .health-dot.healthy {
+        background: #28a745;
+    }
+    
+    .health-dot.warning {
+        background: #ffc107;
+    }
+    
+    .health-dot.critical {
+        background: #dc3545;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <!-- Header -->
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h2 class="mb-1">
+                <i class="bi bi-robot me-2"></i>
+                AI Agents
+            </h2>
+            <p class="text-muted mb-0">Manage and monitor your intelligent agents</p>
+        </div>
+        
+        <div class="d-flex gap-2">
+            <button class="btn btn-outline-primary" data-bs-toggle="modal" data-bs-target="#agentTemplatesModal">
+                <i class="bi bi-collection me-1"></i>
+                Templates
+            </button>
+            <button class="btn create-agent-btn text-white" data-bs-toggle="modal" data-bs-target="#createAgentModal">
+                <i class="bi bi-plus-circle me-1"></i>
+                Create Agent
+            </button>
+        </div>
+    </div>
+    
+    <!-- Statistics -->
+    <div class="row mb-4">
+        <div class="col-md-3">
+            <div class="card border-0 bg-primary bg-opacity-10">
+                <div class="card-body text-center">
+                    <div class="display-6 text-primary fw-bold">{{ agents|length }}</div>
+                    <div class="text-muted small text-uppercase">Total Agents</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card border-0 bg-success bg-opacity-10">
+                <div class="card-body text-center">
+                    <div class="display-6 text-success fw-bold">{{ online_count }}</div>
+                    <div class="text-muted small text-uppercase">Online</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card border-0 bg-warning bg-opacity-10">
+                <div class="card-body text-center">
+                    <div class="display-6 text-warning fw-bold">{{ busy_count }}</div>
+                    <div class="text-muted small text-uppercase">Busy</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card border-0 bg-info bg-opacity-10">
+                <div class="card-body text-center">
+                    <div class="display-6 text-info fw-bold">{{ avg_response_time }}ms</div>
+                    <div class="text-muted small text-uppercase">Avg Response</div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Controls -->
+    <div class="agent-grid-controls">
+        <div class="agent-filters">
+            <div class="filter-chip active" data-filter="all">
+                <i class="bi bi-grid me-1"></i>
+                All Agents
+            </div>
+            <div class="filter-chip" data-filter="online">
+                <i class="bi bi-circle-fill text-success me-1"></i>
+                Online
+            </div>
+            <div class="filter-chip" data-filter="busy">
+                <i class="bi bi-circle-fill text-warning me-1"></i>
+                Busy
+            </div>
+            <div class="filter-chip" data-filter="llm">
+                <i class="bi bi-chat-dots me-1"></i>
+                LLM Agents
+            </div>
+            <div class="filter-chip" data-filter="vision">
+                <i class="bi bi-eye me-1"></i>
+                Vision
+            </div>
+            <div class="filter-chip" data-filter="code">
+                <i class="bi bi-code-slash me-1"></i>
+                Code
+            </div>
+        </div>
+        
+        <div class="d-flex align-items-center gap-3">
+            <div class="agent-search">
+                <i class="bi bi-search search-icon"></i>
+                <input type="text" class="form-control" id="agent-search" placeholder="Search agents...">
+            </div>
+            
+            <div class="view-toggle">
+                <button class="active" data-view="grid">
+                    <i class="bi bi-grid-3x3-gap"></i>
+                </button>
+                <button data-view="list">
+                    <i class="bi bi-list"></i>
+                </button>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Agents Grid -->
+    <div class="row" id="agents-grid">
+        {% if agents %}
+            {% for agent in agents %}
+            <div class="col-lg-4 col-md-6 mb-4 agent-item" 
+                 data-status="{{ agent.status }}" 
+                 data-type="{{ agent.type }}" 
+                 data-name="{{ agent.name.lower() }}">
+                <div class="card agent-card h-100">
+                    <!-- Agent Actions -->
+                    <div class="agent-actions">
+                        <button class="btn btn-sm btn-light" onclick="chatWithAgent('{{ agent.id }}')" title="Chat">
+                            <i class="bi bi-chat-dots"></i>
+                        </button>
+                        <button class="btn btn-sm btn-light" onclick="editAgent('{{ agent.id }}')" title="Edit">
+                            <i class="bi bi-pencil"></i>
+                        </button>
+                    </div>
+                    
+                    <!-- Agent Type Badge -->
+                    <div class="agent-type-badge">{{ agent.type }}</div>
+                    
+                    <div class="card-body text-center">
+                        <!-- Avatar -->
+                        <div class="agent-avatar">
+                            {% if agent.type == 'llm' %}
+                                <i class="bi bi-chat-dots"></i>
+                            {% elif agent.type == 'vision' %}
+                                <i class="bi bi-eye"></i>
+                            {% elif agent.type == 'code' %}
+                                <i class="bi bi-code-slash"></i>
+                            {% elif agent.type == 'data' %}
+                                <i class="bi bi-database"></i>
+                            {% else %}
+                                <i class="bi bi-robot"></i>
+                            {% endif %}
+                            
+                            <div class="agent-status {{ agent.status }}"></div>
+                        </div>
+                        
+                        <!-- Name and Description -->
+                        <h5 class="card-title mb-2">{{ agent.name }}</h5>
+                        <p class="card-text text-muted mb-3">{{ agent.description or 'No description provided' }}</p>
+                        
+                        <!-- Health Indicator -->
+                        <div class="agent-health-indicator justify-content-center mb-3">
+                            <div class="health-dot {{ agent.health_status }}"></div>
+                            <span class="text-capitalize">{{ agent.health_status }}</span>
+                        </div>
+                        
+                        <!-- Capabilities -->
+                        {% if agent.capabilities %}
+                        <div class="agent-capabilities">
+                            {% for capability in agent.capabilities[:3] %}
+                            <span class="capability-tag">{{ capability }}</span>
+                            {% endfor %}
+                            {% if agent.capabilities|length > 3 %}
+                            <span class="capability-tag">+{{ agent.capabilities|length - 3 }} more</span>
+                            {% endif %}
+                        </div>
+                        {% endif %}
+                        
+                        <!-- Performance Indicator -->
+                        <div class="mb-3">
+                            <div class="d-flex justify-content-between align-items-center mb-1">
+                                <small class="text-muted">Performance</small>
+                                <small class="fw-bold">{{ agent.performance_score }}%</small>
+                            </div>
+                            <div class="performance-indicator">
+                                <div class="performance-bar {{ agent.performance_level }}" 
+                                     style="width: {{ agent.performance_score }}%"></div>
+                            </div>
+                        </div>
+                        
+                        <!-- Metrics -->
+                        <div class="agent-metrics">
+                            <div class="metric-item">
+                                <div class="metric-label">
+                                    <i class="bi bi-chat-square-dots"></i>
+                                    Conversations
+                                </div>
+                                <div class="metric-value">{{ agent.total_conversations }}</div>
+                            </div>
+                            <div class="metric-item">
+                                <div class="metric-label">
+                                    <i class="bi bi-clock"></i>
+                                    Avg Response
+                                </div>
+                                <div class="metric-value">{{ agent.avg_response_time }}ms</div>
+                            </div>
+                            <div class="metric-item">
+                                <div class="metric-label">
+                                    <i class="bi bi-graph-up"></i>
+                                    Success Rate
+                                </div>
+                                <div class="metric-value text-success">{{ agent.success_rate }}%</div>
+                            </div>
+                            <div class="metric-item">
+                                <div class="metric-label">
+                                    <i class="bi bi-calendar-event"></i>
+                                    Last Active
+                                </div>
+                                <div class="metric-value">{{ agent.last_active|timeago if agent.last_active else 'Never' }}</div>
+                            </div>
+                        </div>
+                        
+                        <!-- Recent Conversation Preview -->
+                        {% if agent.recent_conversation %}
+                        <div class="agent-conversation">
+                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                <small class="text-muted fw-bold">Recent Conversation</small>
+                                <small class="text-muted">{{ agent.recent_conversation.timestamp|timeago }}</small>
+                            </div>
+                            {% for message in agent.recent_conversation.messages[-2:] %}
+                            <div class="conversation-message {{ 'user' if message.role == 'user' else 'agent' }}">
+                                <strong>{{ message.role|title }}:</strong> {{ message.content[:100] }}{% if message.content|length > 100 %}...{% endif %}
+                            </div>
+                            {% endfor %}
+                        </div>
+                        {% endif %}
+                    </div>
+                    
+                    <div class="card-footer bg-transparent border-0">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <small class="text-muted">
+                                <i class="bi bi-person me-1"></i>
+                                {{ agent.created_by }}
+                            </small>
+                            <div class="d-flex gap-1">
+                                <button class="btn btn-sm btn-outline-primary" onclick="viewAgentDetails('{{ agent.id }}')">
+                                    <i class="bi bi-eye me-1"></i>
+                                    Details
+                                </button>
+                                <div class="dropdown">
+                                    <button class="btn btn-sm btn-outline-secondary" data-bs-toggle="dropdown">
+                                        <i class="bi bi-three-dots"></i>
+                                    </button>
+                                    <ul class="dropdown-menu">
+                                        <li><a class="dropdown-item" href="#" onclick="duplicateAgent('{{ agent.id }}')">Duplicate</a></li>
+                                        <li><a class="dropdown-item" href="#" onclick="exportAgent('{{ agent.id }}')">Export</a></li>
+                                        <li><a class="dropdown-item" href="#" onclick="viewLogs('{{ agent.id }}')">View Logs</a></li>
+                                        <li><hr class="dropdown-divider"></li>
+                                        <li><a class="dropdown-item" href="#" onclick="restartAgent('{{ agent.id }}')">Restart</a></li>
+                                        {% if agent.status == 'online' %}
+                                        <li><a class="dropdown-item" href="#" onclick="stopAgent('{{ agent.id }}')">Stop</a></li>
+                                        {% else %}
+                                        <li><a class="dropdown-item" href="#" onclick="startAgent('{{ agent.id }}')">Start</a></li>
+                                        {% endif %}
+                                        <li><hr class="dropdown-divider"></li>
+                                        <li><a class="dropdown-item text-danger" href="#" onclick="deleteAgent('{{ agent.id }}')">Delete</a></li>
+                                    </ul>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        {% else %}
+            <div class="col-12">
+                <div class="empty-state">
+                    <div class="empty-state-icon">
+                        <i class="bi bi-robot"></i>
+                    </div>
+                    <h4>No AI Agents Yet</h4>
+                    <p class="mb-4">Create your first AI agent to start automating tasks</p>
+                    <button class="btn create-agent-btn text-white" data-bs-toggle="modal" data-bs-target="#createAgentModal">
+                        <i class="bi bi-plus-circle me-1"></i>
+                        Create Your First Agent
+                    </button>
+                </div>
+            </div>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Create Agent Modal -->
+<div class="modal fade" id="createAgentModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">
+                    <i class="bi bi-plus-circle me-2"></i>
+                    Create New Agent
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <form id="create-agent-form">
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label class="form-label">Agent Name</label>
+                                <input type="text" class="form-control" name="name" required>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label class="form-label">Agent Type</label>
+                                <select class="form-select" name="type" required>
+                                    <option value="">Select type...</option>
+                                    <option value="llm">LLM Agent</option>
+                                    <option value="vision">Vision Agent</option>
+                                    <option value="code">Code Agent</option>
+                                    <option value="data">Data Agent</option>
+                                    <option value="custom">Custom Agent</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label class="form-label">Description</label>
+                        <textarea class="form-control" name="description" rows="3" 
+                                  placeholder="Describe what this agent does..."></textarea>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label class="form-label">System Prompt</label>
+                        <textarea class="form-control" name="system_prompt" rows="4" 
+                                  placeholder="Enter the system prompt for this agent..."></textarea>
+                    </div>
+                    
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label class="form-label">Model</label>
+                                <select class="form-select" name="model">
+                                    <option value="gpt-4">GPT-4</option>
+                                    <option value="gpt-3.5-turbo">GPT-3.5 Turbo</option>
+                                    <option value="claude-3">Claude 3</option>
+                                    <option value="gemini-pro">Gemini Pro</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label class="form-label">Temperature</label>
+                                <input type="range" class="form-range" name="temperature" 
+                                       min="0" max="1" step="0.1" value="0.7">
+                                <div class="d-flex justify-content-between">
+                                    <small>Conservative</small>
+                                    <small>Creative</small>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label class="form-label">Capabilities</label>
+                        <div class="row">
+                            <div class="col-md-4">
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" name="capabilities" value="text_generation">
+                                    <label class="form-check-label">Text Generation</label>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" name="capabilities" value="code_analysis">
+                                    <label class="form-check-label">Code Analysis</label>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" name="capabilities" value="data_processing">
+                                    <label class="form-check-label">Data Processing</label>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" name="capabilities" value="web_search">
+                                    <label class="form-check-label">Web Search</label>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" name="capabilities" value="file_operations">
+                                    <label class="form-check-label">File Operations</label>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" name="capabilities" value="api_integration">
+                                    <label class="form-check-label">API Integration</label>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-primary" id="create-agent-btn">
+                    <i class="bi bi-plus-circle me-1"></i>
+                    Create Agent
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Agent Details Modal -->
+<div class="modal fade" id="agentDetailsModal" tabindex="-1">
+    <div class="modal-dialog modal-xl">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">
+                    <i class="bi bi-robot me-2"></i>
+                    Agent Details
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body" id="agent-details-content">
+                <!-- Dynamic content -->
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Agent Templates Modal -->
+<div class="modal fade" id="agentTemplatesModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">
+                    <i class="bi bi-collection me-2"></i>
+                    Agent Templates
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="row">
+                    <div class="col-md-6 mb-3">
+                        <div class="card h-100">
+                            <div class="card-body">
+                                <h6 class="card-title">
+                                    <i class="bi bi-chat-dots text-primary me-2"></i>
+                                    Customer Support Agent
+                                </h6>
+                                <p class="card-text">Handles customer inquiries and support tickets</p>
+                                <button class="btn btn-outline-primary btn-sm" onclick="useTemplate('customer-support')">
+                                    Use Template
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-6 mb-3">
+                        <div class="card h-100">
+                            <div class="card-body">
+                                <h6 class="card-title">
+                                    <i class="bi bi-code-slash text-success me-2"></i>
+                                    Code Review Agent
+                                </h6>
+                                <p class="card-text">Reviews code for best practices and bugs</p>
+                                <button class="btn btn-outline-primary btn-sm" onclick="useTemplate('code-review')">
+                                    Use Template
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-6 mb-3">
+                        <div class="card h-100">
+                            <div class="card-body">
+                                <h6 class="card-title">
+                                    <i class="bi bi-graph-up text-warning me-2"></i>
+                                    Data Analysis Agent
+                                </h6>
+                                <p class="card-text">Analyzes data and generates insights</p>
+                                <button class="btn btn-outline-primary btn-sm" onclick="useTemplate('data-analysis')">
+                                    Use Template
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-6 mb-3">
+                        <div class="card h-100">
+                            <div class="card-body">
+                                <h6 class="card-title">
+                                    <i class="bi bi-pencil text-info me-2"></i>
+                                    Content Writer Agent
+                                </h6>
+                                <p class="card-text">Creates and edits content for various purposes</p>
+                                <button class="btn btn-outline-primary btn-sm" onclick="useTemplate('content-writer')">
+                                    Use Template
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+    // Filter functionality
+    document.querySelectorAll('.filter-chip').forEach(chip => {
+        chip.addEventListener('click', function() {
+            document.querySelectorAll('.filter-chip').forEach(c => c.classList.remove('active'));
+            this.classList.add('active');
+            
+            const filter = this.dataset.filter;
+            filterAgents(filter);
+        });
+    });
+    
+    // Search functionality
+    document.getElementById('agent-search').addEventListener('input', function() {
+        const searchTerm = this.value.toLowerCase();
+        searchAgents(searchTerm);
+    });
+    
+    function filterAgents(filter) {
+        const agents = document.querySelectorAll('.agent-item');
+        
+        agents.forEach(agent => {
+            const status = agent.dataset.status;
+            const type = agent.dataset.type;
+            let show = false;
+            
+            switch(filter) {
+                case 'all':
+                    show = true;
+                    break;
+                case 'online':
+                    show = status === 'online';
+                    break;
+                case 'busy':
+                    show = status === 'busy';
+                    break;
+                case 'llm':
+                case 'vision':
+                case 'code':
+                    show = type === filter;
+                    break;
+            }
+            
+            agent.style.display = show ? 'block' : 'none';
+        });
+    }
+    
+    function searchAgents(searchTerm) {
+        const agents = document.querySelectorAll('.agent-item');
+        
+        agents.forEach(agent => {
+            const name = agent.dataset.name;
+            const description = agent.querySelector('.card-text').textContent.toLowerCase();
+            
+            const matches = name.includes(searchTerm) || description.includes(searchTerm);
+            agent.style.display = matches ? 'block' : 'none';
+        });
+    }
+    
+    // Agent actions
+    function chatWithAgent(agentId) {
+        window.open(`/agents/${agentId}/chat`, '_blank');
+    }
+    
+    function editAgent(agentId) {
+        window.location.href = `/agents/${agentId}/edit`;
+    }
+    
+    function viewAgentDetails(agentId) {
+        fetch(`/api/agents/${agentId}/details`)
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                displayAgentDetails(data.agent);
+                const modal = new bootstrap.Modal(document.getElementById('agentDetailsModal'));
+                modal.show();
+            } else {
+                showNotification('Failed to load agent details', 'error');
+            }
+        })
+        .catch(error => {
+            console.error('Error loading agent details:', error);
+            showNotification('Error loading agent details', 'error');
+        });
+    }
+    
+    function displayAgentDetails(agent) {
+        const content = document.getElementById('agent-details-content');
+        content.innerHTML = `
+            <div class="row">
+                <div class="col-md-4">
+                    <div class="text-center mb-4">
+                        <div class="agent-avatar mx-auto mb-3" style="width: 120px; height: 120px; font-size: 3rem;">
+                            <i class="bi bi-${agent.type === 'llm' ? 'chat-dots' : agent.type === 'vision' ? 'eye' : 'robot'}"></i>
+                            <div class="agent-status ${agent.status}"></div>
+                        </div>
+                        <h4>${agent.name}</h4>
+                        <p class="text-muted">${agent.description}</p>
+                        <span class="badge bg-primary">${agent.type.toUpperCase()}</span>
+                    </div>
+                </div>
+                <div class="col-md-8">
+                    <div class="row">
+                        <div class="col-md-6">
+                            <h6>Configuration</h6>
+                            <ul class="list-unstyled">
+                                <li><strong>Model:</strong> ${agent.model}</li>
+                                <li><strong>Temperature:</strong> ${agent.temperature}</li>
+                                <li><strong>Max Tokens:</strong> ${agent.max_tokens}</li>
+                                <li><strong>Created:</strong> ${new Date(agent.created_at).toLocaleDateString()}</li>
+                            </ul>
+                        </div>
+                        <div class="col-md-6">
+                            <h6>Performance Metrics</h6>
+                            <ul class="list-unstyled">
+                                <li><strong>Total Conversations:</strong> ${agent.total_conversations}</li>
+                                <li><strong>Success Rate:</strong> ${agent.success_rate}%</li>
+                                <li><strong>Avg Response Time:</strong> ${agent.avg_response_time}ms</li>
+                                <li><strong>Uptime:</strong> ${agent.uptime}%</li>
+                            </ul>
+                        </div>
+                    </div>
+                    
+                    <h6 class="mt-4">Capabilities</h6>
+                    <div class="d-flex flex-wrap gap-2 mb-4">
+                        ${agent.capabilities.map(cap => `<span class="badge bg-light text-dark">${cap}</span>`).join('')}
+                    </div>
+                    
+                    <h6>System Prompt</h6>
+                    <div class="bg-light p-3 rounded">
+                        <pre class="mb-0">${agent.system_prompt}</pre>
+                    </div>
+                </div>
+            </div>
+        `;
+    }
+    
+    function startAgent(agentId) {
+        updateAgentStatus(agentId, 'start');
+    }
+    
+    function stopAgent(agentId) {
+        updateAgentStatus(agentId, 'stop');
+    }
+    
+    function restartAgent(agentId) {
+        updateAgentStatus(agentId, 'restart');
+    }
+    
+    function updateAgentStatus(agentId, action) {
+        fetch(`/api/agents/${agentId}/${action}`, {
+            method: 'POST'
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                showNotification(`Agent ${action}ed successfully`, 'success');
+                location.reload();
+            } else {
+                showNotification(`Failed to ${action} agent`, 'error');
+            }
+        })
+        .catch(error => {
+            console.error(`Error ${action}ing agent:`, error);
+            showNotification(`Error ${action}ing agent`, 'error');
+        });
+    }
+    
+    function duplicateAgent(agentId) {
+        const newName = prompt('Enter name for the duplicated agent:');
+        if (newName) {
+            fetch(`/api/agents/${agentId}/duplicate`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({ name: newName })
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    showNotification('Agent duplicated successfully', 'success');
+                    location.reload();
+                } else {
+                    showNotification('Failed to duplicate agent', 'error');
+                }
+            })
+            .catch(error => {
+                console.error('Error duplicating agent:', error);
+                showNotification('Error duplicating agent', 'error');
+            });
+        }
+    }
+    
+    function deleteAgent(agentId) {
+        if (confirm('Are you sure you want to delete this agent? This action cannot be undone.')) {
+            fetch(`/api/agents/${agentId}`, {
+                method: 'DELETE'
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    showNotification('Agent deleted successfully', 'success');
+                    location.reload();
+                } else {
+                    showNotification('Failed to delete agent', 'error');
+                }
+            })
+            .catch(error => {
+                console.error('Error deleting agent:', error);
+                showNotification('Error deleting agent', 'error');
+            });
+        }
+    }
+    
+    // Create agent functionality
+    document.getElementById('create-agent-btn').addEventListener('click', function() {
+        const form = document.getElementById('create-agent-form');
+        const formData = new FormData(form);
+        
+        // Get selected capabilities
+        const capabilities = Array.from(form.querySelectorAll('input[name="capabilities"]:checked'))
+            .map(cb => cb.value);
+        
+        const agentData = {
+            name: formData.get('name'),
+            type: formData.get('type'),
+            description: formData.get('description'),
+            system_prompt: formData.get('system_prompt'),
+            model: formData.get('model'),
+            temperature: parseFloat(formData.get('temperature')),
+            capabilities: capabilities
+        };
+        
+        fetch('/api/agents/create', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify(agentData)
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                showNotification('Agent created successfully', 'success');
+                bootstrap.Modal.getInstance(document.getElementById('createAgentModal')).hide();
+                location.reload();
+            } else {
+                showNotification('Failed to create agent: ' + data.error, 'error');
+            }
+        })
+        .catch(error => {
+            console.error('Error creating agent:', error);
+            showNotification('Error creating agent', 'error');
+        });
+    });
+    
+    function useTemplate(templateName) {
+        // Load template data and populate create form
+        fetch(`/api/agent-templates/${templateName}`)
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                const form = document.getElementById('create-agent-form');
+                form.querySelector('[name="name"]').value = data.template.name;
+                form.querySelector('[name="type"]').value = data.template.type;
+                form.querySelector('[name="description"]').value = data.template.description;
+                form.querySelector('[name="system_prompt"]').value = data.template.system_prompt;
+                form.querySelector('[name="model"]').value = data.template.model;
+                form.querySelector('[name="temperature"]').value = data.template.temperature;
+                
+                // Set capabilities
+                data.template.capabilities.forEach(cap => {
+                    const checkbox = form.querySelector(`[name="capabilities"][value="${cap}"]`);
+                    if (checkbox) checkbox.checked = true;
+                });
+                
+                bootstrap.Modal.getInstance(document.getElementById('agentTemplatesModal')).hide();
+                const createModal = new bootstrap.Modal(document.getElementById('createAgentModal'));
+                createModal.show();
+            }
+        })
+        .catch(error => {
+            console.error('Error loading template:', error);
+            showNotification('Error loading template', 'error');
+        });
+    }
+    
+    function showNotification(message, type) {
+        // Create and show toast notification
+        const toast = document.createElement('div');
+        toast.className = `toast align-items-center text-white bg-${type === 'error' ? 'danger' : type === 'warning' ? 'warning' : type === 'success' ? 'success' : 'primary'} border-0`;
+        toast.innerHTML = `
+            <div class="d-flex">
+                <div class="toast-body">${message}</div>
+                <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast"></button>
+            </div>
+        `;
+        
+        document.getElementById('toast-container').appendChild(toast);
+        const bsToast = new bootstrap.Toast(toast);
+        bsToast.show();
+        
+        toast.addEventListener('hidden.bs.toast', () => {
+            toast.remove();
+        });
+    }
+    
+    // Real-time updates
+    if (typeof io !== 'undefined') {
+        const socket = io();
+        
+        socket.on('agent_status_update', function(data) {
+            const agentCard = document.querySelector(`[data-agent-id="${data.agent_id}"]`);
+            if (agentCard) {
+                const statusElement = agentCard.querySelector('.agent-status');
+                statusElement.className = `agent-status ${data.status}`;
+            }
+        });
+    }
+</script>
+{% endblock %}

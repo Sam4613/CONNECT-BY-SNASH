@@ -1,0 +1,1222 @@
+{% extends "base.html" %}
+
+{% block title %}Workflow Builder - Connect by Snash{% endblock %}
+
+{% block extra_head %}
+<style>
+    .workflow-builder {
+        height: calc(100vh - 120px);
+        display: flex;
+        flex-direction: column;
+    }
+    
+    .builder-toolbar {
+        background: white;
+        border-bottom: 1px solid #e9ecef;
+        padding: 1rem;
+        display: flex;
+        justify-content: between;
+        align-items: center;
+        flex-shrink: 0;
+    }
+    
+    [data-bs-theme="dark"] .builder-toolbar {
+        background: var(--bs-dark);
+        border-bottom-color: rgba(255, 255, 255, 0.1);
+    }
+    
+    .builder-content {
+        flex: 1;
+        display: flex;
+        overflow: hidden;
+    }
+    
+    .node-palette {
+        width: 280px;
+        background: #f8f9fa;
+        border-right: 1px solid #e9ecef;
+        overflow-y: auto;
+        flex-shrink: 0;
+    }
+    
+    [data-bs-theme="dark"] .node-palette {
+        background: #1a1d20;
+        border-right-color: rgba(255, 255, 255, 0.1);
+    }
+    
+    .canvas-container {
+        flex: 1;
+        position: relative;
+        overflow: hidden;
+        background: #fafbfc;
+        background-image: 
+            radial-gradient(circle, #e9ecef 1px, transparent 1px);
+        background-size: 20px 20px;
+    }
+    
+    [data-bs-theme="dark"] .canvas-container {
+        background: #0d1117;
+        background-image: 
+            radial-gradient(circle, rgba(255, 255, 255, 0.1) 1px, transparent 1px);
+    }
+    
+    .workflow-canvas {
+        width: 100%;
+        height: 100%;
+        position: relative;
+        cursor: grab;
+    }
+    
+    .workflow-canvas.dragging {
+        cursor: grabbing;
+    }
+    
+    .properties-panel {
+        width: 320px;
+        background: white;
+        border-left: 1px solid #e9ecef;
+        overflow-y: auto;
+        flex-shrink: 0;
+    }
+    
+    [data-bs-theme="dark"] .properties-panel {
+        background: var(--bs-dark);
+        border-left-color: rgba(255, 255, 255, 0.1);
+    }
+    
+    .node-category {
+        padding: 1rem;
+        border-bottom: 1px solid #e9ecef;
+    }
+    
+    [data-bs-theme="dark"] .node-category {
+        border-bottom-color: rgba(255, 255, 255, 0.1);
+    }
+    
+    .node-category h6 {
+        margin-bottom: 0.75rem;
+        font-weight: 600;
+        color: #495057;
+    }
+    
+    [data-bs-theme="dark"] .node-category h6 {
+        color: #adb5bd;
+    }
+    
+    .node-item {
+        background: white;
+        border: 1px solid #e9ecef;
+        border-radius: 8px;
+        padding: 0.75rem;
+        margin-bottom: 0.5rem;
+        cursor: grab;
+        transition: all 0.2s ease;
+        display: flex;
+        align-items: center;
+    }
+    
+    .node-item:hover {
+        border-color: #667eea;
+        box-shadow: 0 2px 8px rgba(102, 126, 234, 0.15);
+        transform: translateY(-1px);
+    }
+    
+    .node-item:active {
+        cursor: grabbing;
+    }
+    
+    [data-bs-theme="dark"] .node-item {
+        background: #21262d;
+        border-color: rgba(255, 255, 255, 0.1);
+    }
+    
+    .node-icon {
+        width: 32px;
+        height: 32px;
+        border-radius: 6px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        margin-right: 0.75rem;
+        font-size: 1rem;
+    }
+    
+    .workflow-node {
+        position: absolute;
+        background: white;
+        border: 2px solid #e9ecef;
+        border-radius: 12px;
+        padding: 1rem;
+        min-width: 180px;
+        cursor: move;
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+        transition: all 0.2s ease;
+        user-select: none;
+    }
+    
+    .workflow-node:hover {
+        box-shadow: 0 6px 20px rgba(0, 0, 0, 0.15);
+    }
+    
+    .workflow-node.selected {
+        border-color: #667eea;
+        box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.2);
+    }
+    
+    .workflow-node.dragging {
+        z-index: 1000;
+        transform: rotate(2deg);
+    }
+    
+    [data-bs-theme="dark"] .workflow-node {
+        background: #21262d;
+        border-color: rgba(255, 255, 255, 0.2);
+    }
+    
+    .node-header {
+        display: flex;
+        align-items: center;
+        margin-bottom: 0.5rem;
+    }
+    
+    .node-title {
+        font-weight: 600;
+        font-size: 0.9rem;
+        margin: 0;
+        flex: 1;
+    }
+    
+    .node-status {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        margin-left: 0.5rem;
+    }
+    
+    .node-status.running {
+        background: #28a745;
+        box-shadow: 0 0 0 2px rgba(40, 167, 69, 0.3);
+    }
+    
+    .node-status.error {
+        background: #dc3545;
+        box-shadow: 0 0 0 2px rgba(220, 53, 69, 0.3);
+    }
+    
+    .node-status.idle {
+        background: #6c757d;
+    }
+    
+    .node-description {
+        font-size: 0.8rem;
+        color: #6c757d;
+        margin-bottom: 0.75rem;
+    }
+    
+    .node-ports {
+        display: flex;
+        justify-content: space-between;
+    }
+    
+    .node-port {
+        width: 12px;
+        height: 12px;
+        border-radius: 50%;
+        border: 2px solid #667eea;
+        background: white;
+        cursor: crosshair;
+        position: relative;
+    }
+    
+    .node-port:hover {
+        background: #667eea;
+        transform: scale(1.2);
+    }
+    
+    .node-port.input {
+        margin-left: -18px;
+    }
+    
+    .node-port.output {
+        margin-right: -18px;
+    }
+    
+    .connection-line {
+        position: absolute;
+        pointer-events: none;
+        z-index: 1;
+    }
+    
+    .connection-path {
+        fill: none;
+        stroke: #667eea;
+        stroke-width: 2;
+        stroke-linecap: round;
+    }
+    
+    .connection-path.active {
+        stroke: #28a745;
+        stroke-width: 3;
+    }
+    
+    .zoom-controls {
+        position: absolute;
+        bottom: 20px;
+        right: 20px;
+        display: flex;
+        flex-direction: column;
+        gap: 0.5rem;
+    }
+    
+    .zoom-btn {
+        width: 40px;
+        height: 40px;
+        border-radius: 50%;
+        border: none;
+        background: white;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        transition: all 0.2s ease;
+    }
+    
+    .zoom-btn:hover {
+        background: #f8f9fa;
+        transform: scale(1.1);
+    }
+    
+    .minimap {
+        position: absolute;
+        bottom: 20px;
+        left: 20px;
+        width: 200px;
+        height: 120px;
+        background: rgba(255, 255, 255, 0.9);
+        border: 1px solid #e9ecef;
+        border-radius: 8px;
+        overflow: hidden;
+    }
+    
+    .property-section {
+        padding: 1rem;
+        border-bottom: 1px solid #e9ecef;
+    }
+    
+    [data-bs-theme="dark"] .property-section {
+        border-bottom-color: rgba(255, 255, 255, 0.1);
+    }
+    
+    .property-section h6 {
+        margin-bottom: 0.75rem;
+        font-weight: 600;
+    }
+    
+    .form-control:focus {
+        border-color: #667eea;
+        box-shadow: 0 0 0 0.25rem rgba(102, 126, 234, 0.25);
+    }
+    
+    .btn-primary {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        border: none;
+    }
+    
+    .btn-primary:hover {
+        background: linear-gradient(135deg, #5a6fd8 0%, #6a4190 100%);
+    }
+    
+    .execution-indicator {
+        position: absolute;
+        top: -5px;
+        right: -5px;
+        width: 20px;
+        height: 20px;
+        border-radius: 50%;
+        background: #28a745;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: white;
+        font-size: 0.7rem;
+        animation: pulse 2s infinite;
+    }
+    
+    @keyframes pulse {
+        0% {
+            box-shadow: 0 0 0 0 rgba(40, 167, 69, 0.7);
+        }
+        70% {
+            box-shadow: 0 0 0 10px rgba(40, 167, 69, 0);
+        }
+        100% {
+            box-shadow: 0 0 0 0 rgba(40, 167, 69, 0);
+        }
+    }
+    
+    .workflow-stats {
+        display: flex;
+        gap: 1rem;
+        align-items: center;
+        font-size: 0.9rem;
+    }
+    
+    .stat-item {
+        display: flex;
+        align-items: center;
+        gap: 0.25rem;
+        color: #6c757d;
+    }
+    
+    .connection-preview {
+        position: absolute;
+        pointer-events: none;
+        z-index: 999;
+    }
+    
+    .connection-preview-path {
+        fill: none;
+        stroke: #667eea;
+        stroke-width: 2;
+        stroke-dasharray: 5,5;
+        opacity: 0.7;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="workflow-builder">
+    <!-- Toolbar -->
+    <div class="builder-toolbar">
+        <div class="d-flex align-items-center">
+            <h4 class="mb-0 me-4">
+                <i class="bi bi-diagram-3 me-2"></i>
+                Workflow Builder
+            </h4>
+            
+            <div class="workflow-stats">
+                <div class="stat-item">
+                    <i class="bi bi-boxes"></i>
+                    <span id="node-count">0</span> nodes
+                </div>
+                <div class="stat-item">
+                    <i class="bi bi-arrow-left-right"></i>
+                    <span id="connection-count">0</span> connections
+                </div>
+                <div class="stat-item">
+                    <i class="bi bi-clock"></i>
+                    Last saved: <span id="last-saved">Never</span>
+                </div>
+            </div>
+        </div>
+        
+        <div class="d-flex align-items-center gap-2">
+            <button class="btn btn-outline-secondary" id="undo-btn" disabled>
+                <i class="bi bi-arrow-counterclockwise"></i>
+            </button>
+            <button class="btn btn-outline-secondary" id="redo-btn" disabled>
+                <i class="bi bi-arrow-clockwise"></i>
+            </button>
+            
+            <div class="vr"></div>
+            
+            <button class="btn btn-outline-primary" id="validate-btn">
+                <i class="bi bi-check-circle me-1"></i>
+                Validate
+            </button>
+            <button class="btn btn-outline-success" id="test-btn">
+                <i class="bi bi-play-circle me-1"></i>
+                Test Run
+            </button>
+            <button class="btn btn-primary" id="save-btn">
+                <i class="bi bi-save me-1"></i>
+                Save Workflow
+            </button>
+        </div>
+    </div>
+    
+    <!-- Main Content -->
+    <div class="builder-content">
+        <!-- Node Palette -->
+        <div class="node-palette">
+            <div class="node-category">
+                <h6><i class="bi bi-play-circle me-2"></i>Triggers</h6>
+                
+                <div class="node-item" data-node-type="webhook-trigger">
+                    <div class="node-icon bg-primary bg-opacity-10 text-primary">
+                        <i class="bi bi-globe"></i>
+                    </div>
+                    <div>
+                        <div class="fw-bold">Webhook</div>
+                        <small class="text-muted">HTTP trigger</small>
+                    </div>
+                </div>
+                
+                <div class="node-item" data-node-type="schedule-trigger">
+                    <div class="node-icon bg-success bg-opacity-10 text-success">
+                        <i class="bi bi-clock"></i>
+                    </div>
+                    <div>
+                        <div class="fw-bold">Schedule</div>
+                        <small class="text-muted">Time-based trigger</small>
+                    </div>
+                </div>
+                
+                <div class="node-item" data-node-type="file-trigger">
+                    <div class="node-icon bg-info bg-opacity-10 text-info">
+                        <i class="bi bi-file-earmark"></i>
+                    </div>
+                    <div>
+                        <div class="fw-bold">File Watcher</div>
+                        <small class="text-muted">File system trigger</small>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="node-category">
+                <h6><i class="bi bi-cpu me-2"></i>AI Agents</h6>
+                
+                <div class="node-item" data-node-type="llm-agent">
+                    <div class="node-icon bg-warning bg-opacity-10 text-warning">
+                        <i class="bi bi-robot"></i>
+                    </div>
+                    <div>
+                        <div class="fw-bold">LLM Agent</div>
+                        <small class="text-muted">Language model</small>
+                    </div>
+                </div>
+                
+                <div class="node-item" data-node-type="vision-agent">
+                    <div class="node-icon bg-purple bg-opacity-10 text-purple">
+                        <i class="bi bi-eye"></i>
+                    </div>
+                    <div>
+                        <div class="fw-bold">Vision Agent</div>
+                        <small class="text-muted">Image analysis</small>
+                    </div>
+                </div>
+                
+                <div class="node-item" data-node-type="code-agent">
+                    <div class="node-icon bg-dark bg-opacity-10 text-dark">
+                        <i class="bi bi-code-slash"></i>
+                    </div>
+                    <div>
+                        <div class="fw-bold">Code Agent</div>
+                        <small class="text-muted">Code execution</small>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="node-category">
+                <h6><i class="bi bi-gear me-2"></i>Processing</h6>
+                
+                <div class="node-item" data-node-type="data-transform">
+                    <div class="node-icon bg-secondary bg-opacity-10 text-secondary">
+                        <i class="bi bi-arrow-left-right"></i>
+                    </div>
+                    <div>
+                        <div class="fw-bold">Transform</div>
+                        <small class="text-muted">Data transformation</small>
+                    </div>
+                </div>
+                
+                <div class="node-item" data-node-type="condition">
+                    <div class="node-icon bg-warning bg-opacity-10 text-warning">
+                        <i class="bi bi-question-diamond"></i>
+                    </div>
+                    <div>
+                        <div class="fw-bold">Condition</div>
+                        <small class="text-muted">Conditional logic</small>
+                    </div>
+                </div>
+                
+                <div class="node-item" data-node-type="loop">
+                    <div class="node-icon bg-info bg-opacity-10 text-info">
+                        <i class="bi bi-arrow-repeat"></i>
+                    </div>
+                    <div>
+                        <div class="fw-bold">Loop</div>
+                        <small class="text-muted">Iteration control</small>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="node-category">
+                <h6><i class="bi bi-cloud me-2"></i>Integrations</h6>
+                
+                <div class="node-item" data-node-type="database">
+                    <div class="node-icon bg-primary bg-opacity-10 text-primary">
+                        <i class="bi bi-database"></i>
+                    </div>
+                    <div>
+                        <div class="fw-bold">Database</div>
+                        <small class="text-muted">SQL operations</small>
+                    </div>
+                </div>
+                
+                <div class="node-item" data-node-type="api-call">
+                    <div class="node-icon bg-success bg-opacity-10 text-success">
+                        <i class="bi bi-cloud-arrow-up"></i>
+                    </div>
+                    <div>
+                        <div class="fw-bold">API Call</div>
+                        <small class="text-muted">HTTP request</small>
+                    </div>
+                </div>
+                
+                <div class="node-item" data-node-type="email">
+                    <div class="node-icon bg-danger bg-opacity-10 text-danger">
+                        <i class="bi bi-envelope"></i>
+                    </div>
+                    <div>
+                        <div class="fw-bold">Email</div>
+                        <small class="text-muted">Send email</small>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Canvas -->
+        <div class="canvas-container">
+            <div class="workflow-canvas" id="workflow-canvas">
+                <!-- SVG for connections -->
+                <svg class="connection-line" id="connection-svg">
+                    <defs>
+                        <marker id="arrowhead" markerWidth="10" markerHeight="7" 
+                                refX="9" refY="3.5" orient="auto">
+                            <polygon points="0 0, 10 3.5, 0 7" fill="#667eea" />
+                        </marker>
+                    </defs>
+                </svg>
+                
+                <!-- Connection preview -->
+                <svg class="connection-preview" id="connection-preview" style="display: none;">
+                    <path class="connection-preview-path" marker-end="url(#arrowhead)"></path>
+                </svg>
+            </div>
+            
+            <!-- Zoom Controls -->
+            <div class="zoom-controls">
+                <button class="zoom-btn" id="zoom-in">
+                    <i class="bi bi-plus"></i>
+                </button>
+                <button class="zoom-btn" id="zoom-out">
+                    <i class="bi bi-dash"></i>
+                </button>
+                <button class="zoom-btn" id="zoom-fit">
+                    <i class="bi bi-fullscreen"></i>
+                </button>
+            </div>
+            
+            <!-- Minimap -->
+            <div class="minimap">
+                <canvas id="minimap-canvas" width="200" height="120"></canvas>
+            </div>
+        </div>
+        
+        <!-- Properties Panel -->
+        <div class="properties-panel">
+            <div class="property-section">
+                <h6>Workflow Properties</h6>
+                
+                <div class="mb-3">
+                    <label class="form-label">Name</label>
+                    <input type="text" class="form-control" id="workflow-name" placeholder="My Workflow">
+                </div>
+                
+                <div class="mb-3">
+                    <label class="form-label">Description</label>
+                    <textarea class="form-control" id="workflow-description" rows="3" 
+                              placeholder="Describe what this workflow does..."></textarea>
+                </div>
+                
+                <div class="mb-3">
+                    <label class="form-label">Tags</label>
+                    <input type="text" class="form-control" id="workflow-tags" 
+                           placeholder="automation, ai, processing">
+                </div>
+            </div>
+            
+            <div class="property-section" id="node-properties" style="display: none;">
+                <h6>Node Properties</h6>
+                <p class="text-muted">Select a node to edit its properties</p>
+            </div>
+            
+            <div class="property-section">
+                <h6>Execution Settings</h6>
+                
+                <div class="mb-3">
+                    <div class="form-check">
+                        <input class="form-check-input" type="checkbox" id="auto-retry">
+                        <label class="form-check-label" for="auto-retry">
+                            Auto-retry on failure
+                        </label>
+                    </div>
+                </div>
+                
+                <div class="mb-3">
+                    <label class="form-label">Max Retries</label>
+                    <input type="number" class="form-control" id="max-retries" value="3" min="0" max="10">
+                </div>
+                
+                <div class="mb-3">
+                    <label class="form-label">Timeout (seconds)</label>
+                    <input type="number" class="form-control" id="timeout" value="300" min="1">
+                </div>
+            </div>
+            
+            <div class="property-section">
+                <h6>Variables</h6>
+                
+                <div class="mb-3">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <small class="text-muted">Workflow Variables</small>
+                        <button class="btn btn-outline-primary btn-sm" id="add-variable">
+                            <i class="bi bi-plus"></i>
+                        </button>
+                    </div>
+                    
+                    <div id="variables-list">
+                        <!-- Variables will be added here -->
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Node Property Modal -->
+<div class="modal fade" id="nodePropertiesModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">
+                    <i class="bi bi-gear me-2"></i>
+                    Node Properties
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body" id="node-properties-content">
+                <!-- Dynamic content based on node type -->
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-primary" id="save-node-properties">Save Changes</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+    class WorkflowBuilder {
+        constructor() {
+            this.canvas = document.getElementById('workflow-canvas');
+            this.connectionSvg = document.getElementById('connection-svg');
+            this.connectionPreview = document.getElementById('connection-preview');
+            
+            this.nodes = new Map();
+            this.connections = new Map();
+            this.selectedNode = null;
+            this.draggedNode = null;
+            this.connecting = false;
+            this.connectionStart = null;
+            
+            this.zoom = 1;
+            this.panX = 0;
+            this.panY = 0;
+            
+            this.nodeCounter = 0;
+            this.connectionCounter = 0;
+            
+            this.init();
+        }
+        
+        init() {
+            this.setupEventListeners();
+            this.setupDragAndDrop();
+            this.updateStats();
+        }
+        
+        setupEventListeners() {
+            // Canvas events
+            this.canvas.addEventListener('click', (e) => this.handleCanvasClick(e));
+            this.canvas.addEventListener('mousemove', (e) => this.handleMouseMove(e));
+            this.canvas.addEventListener('mousedown', (e) => this.handleMouseDown(e));
+            this.canvas.addEventListener('mouseup', (e) => this.handleMouseUp(e));
+            
+            // Zoom controls
+            document.getElementById('zoom-in').addEventListener('click', () => this.zoomIn());
+            document.getElementById('zoom-out').addEventListener('click', () => this.zoomOut());
+            document.getElementById('zoom-fit').addEventListener('click', () => this.zoomToFit());
+            
+            // Toolbar buttons
+            document.getElementById('save-btn').addEventListener('click', () => this.saveWorkflow());
+            document.getElementById('validate-btn').addEventListener('click', () => this.validateWorkflow());
+            document.getElementById('test-btn').addEventListener('click', () => this.testWorkflow());
+            
+            // Keyboard shortcuts
+            document.addEventListener('keydown', (e) => this.handleKeyDown(e));
+        }
+        
+        setupDragAndDrop() {
+            const nodeItems = document.querySelectorAll('.node-item');
+            
+            nodeItems.forEach(item => {
+                item.addEventListener('dragstart', (e) => {
+                    e.dataTransfer.setData('text/plain', item.dataset.nodeType);
+                });
+                
+                item.draggable = true;
+            });
+            
+            this.canvas.addEventListener('dragover', (e) => {
+                e.preventDefault();
+            });
+            
+            this.canvas.addEventListener('drop', (e) => {
+                e.preventDefault();
+                const nodeType = e.dataTransfer.getData('text/plain');
+                const rect = this.canvas.getBoundingClientRect();
+                const x = e.clientX - rect.left;
+                const y = e.clientY - rect.top;
+                
+                this.createNode(nodeType, x, y);
+            });
+        }
+        
+        createNode(type, x, y) {
+            const nodeId = `node-${++this.nodeCounter}`;
+            const nodeConfig = this.getNodeConfig(type);
+            
+            const nodeElement = document.createElement('div');
+            nodeElement.className = 'workflow-node';
+            nodeElement.id = nodeId;
+            nodeElement.style.left = `${x}px`;
+            nodeElement.style.top = `${y}px`;
+            
+            nodeElement.innerHTML = `
+                <div class="node-header">
+                    <div class="node-icon ${nodeConfig.iconClass}">
+                        <i class="${nodeConfig.icon}"></i>
+                    </div>
+                    <h6 class="node-title">${nodeConfig.title}</h6>
+                    <div class="node-status idle"></div>
+                </div>
+                <div class="node-description">${nodeConfig.description}</div>
+                <div class="node-ports">
+                    <div class="node-port input" data-port="input"></div>
+                    <div class="node-port output" data-port="output"></div>
+                </div>
+            `;
+            
+            // Add event listeners
+            nodeElement.addEventListener('click', (e) => {
+                e.stopPropagation();
+                this.selectNode(nodeId);
+            });
+            
+            nodeElement.addEventListener('dblclick', (e) => {
+                e.stopPropagation();
+                this.editNodeProperties(nodeId);
+            });
+            
+            // Port event listeners
+            const ports = nodeElement.querySelectorAll('.node-port');
+            ports.forEach(port => {
+                port.addEventListener('mousedown', (e) => {
+                    e.stopPropagation();
+                    this.startConnection(nodeId, port.dataset.port, e);
+                });
+            });
+            
+            this.canvas.appendChild(nodeElement);
+            
+            this.nodes.set(nodeId, {
+                id: nodeId,
+                type: type,
+                element: nodeElement,
+                x: x,
+                y: y,
+                config: nodeConfig,
+                properties: {}
+            });
+            
+            this.updateStats();
+            return nodeId;
+        }
+        
+        getNodeConfig(type) {
+            const configs = {
+                'webhook-trigger': {
+                    title: 'Webhook Trigger',
+                    description: 'Receives HTTP requests',
+                    icon: 'bi bi-globe',
+                    iconClass: 'bg-primary bg-opacity-10 text-primary'
+                },
+                'schedule-trigger': {
+                    title: 'Schedule Trigger',
+                    description: 'Runs on schedule',
+                    icon: 'bi bi-clock',
+                    iconClass: 'bg-success bg-opacity-10 text-success'
+                },
+                'llm-agent': {
+                    title: 'LLM Agent',
+                    description: 'AI language processing',
+                    icon: 'bi bi-robot',
+                    iconClass: 'bg-warning bg-opacity-10 text-warning'
+                },
+                'data-transform': {
+                    title: 'Data Transform',
+                    description: 'Transform data format',
+                    icon: 'bi bi-arrow-left-right',
+                    iconClass: 'bg-secondary bg-opacity-10 text-secondary'
+                },
+                'database': {
+                    title: 'Database',
+                    description: 'Database operations',
+                    icon: 'bi bi-database',
+                    iconClass: 'bg-primary bg-opacity-10 text-primary'
+                }
+            };
+            
+            return configs[type] || {
+                title: 'Unknown Node',
+                description: 'Unknown node type',
+                icon: 'bi bi-question-circle',
+                iconClass: 'bg-secondary bg-opacity-10 text-secondary'
+            };
+        }
+        
+        selectNode(nodeId) {
+            // Deselect previous node
+            if (this.selectedNode) {
+                this.nodes.get(this.selectedNode).element.classList.remove('selected');
+            }
+            
+            // Select new node
+            this.selectedNode = nodeId;
+            this.nodes.get(nodeId).element.classList.add('selected');
+            
+            // Update properties panel
+            this.updatePropertiesPanel(nodeId);
+        }
+        
+        updatePropertiesPanel(nodeId) {
+            const node = this.nodes.get(nodeId);
+            const propertiesSection = document.getElementById('node-properties');
+            
+            propertiesSection.style.display = 'block';
+            propertiesSection.innerHTML = `
+                <h6>Node Properties</h6>
+                <div class="mb-3">
+                    <label class="form-label">Node Name</label>
+                    <input type="text" class="form-control" value="${node.config.title}">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Description</label>
+                    <textarea class="form-control" rows="2">${node.config.description}</textarea>
+                </div>
+                <button class="btn btn-primary btn-sm" onclick="workflowBuilder.editNodeProperties('${nodeId}')">
+                    <i class="bi bi-gear me-1"></i>
+                    Advanced Settings
+                </button>
+            `;
+        }
+        
+        startConnection(nodeId, portType, event) {
+            this.connecting = true;
+            this.connectionStart = { nodeId, portType };
+            
+            const node = this.nodes.get(nodeId).element;
+            const port = node.querySelector(`[data-port="${portType}"]`);
+            const rect = port.getBoundingClientRect();
+            const canvasRect = this.canvas.getBoundingClientRect();
+            
+            this.connectionStartPos = {
+                x: rect.left + rect.width / 2 - canvasRect.left,
+                y: rect.top + rect.height / 2 - canvasRect.top
+            };
+            
+            this.connectionPreview.style.display = 'block';
+            
+            event.preventDefault();
+        }
+        
+        updateStats() {
+            document.getElementById('node-count').textContent = this.nodes.size;
+            document.getElementById('connection-count').textContent = this.connections.size;
+        }
+        
+        saveWorkflow() {
+            const workflowData = {
+                name: document.getElementById('workflow-name').value || 'Untitled Workflow',
+                description: document.getElementById('workflow-description').value || '',
+                nodes: Array.from(this.nodes.values()).map(node => ({
+                    id: node.id,
+                    type: node.type,
+                    x: node.x,
+                    y: node.y,
+                    properties: node.properties
+                })),
+                connections: Array.from(this.connections.values())
+            };
+            
+            // Save to backend
+            fetch('/api/workflows/save', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify(workflowData)
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    document.getElementById('last-saved').textContent = new Date().toLocaleTimeString();
+                    this.showNotification('Workflow saved successfully', 'success');
+                } else {
+                    this.showNotification('Failed to save workflow', 'error');
+                }
+            })
+            .catch(error => {
+                console.error('Error saving workflow:', error);
+                this.showNotification('Error saving workflow', 'error');
+            });
+        }
+        
+        validateWorkflow() {
+            const issues = [];
+            
+            // Check for disconnected nodes
+            this.nodes.forEach(node => {
+                const hasConnections = Array.from(this.connections.values())
+                    .some(conn => conn.from === node.id || conn.to === node.id);
+                
+                if (!hasConnections && this.nodes.size > 1) {
+                    issues.push(`Node "${node.config.title}" is not connected`);
+                }
+            });
+            
+            // Check for cycles
+            if (this.hasCycles()) {
+                issues.push('Workflow contains circular dependencies');
+            }
+            
+            if (issues.length === 0) {
+                this.showNotification('Workflow validation passed', 'success');
+            } else {
+                this.showNotification(`Validation failed: ${issues.join(', ')}`, 'warning');
+            }
+        }
+        
+        testWorkflow() {
+            this.showNotification('Starting test execution...', 'info');
+            
+            // Simulate workflow execution
+            this.nodes.forEach((node, nodeId) => {
+                setTimeout(() => {
+                    const statusElement = node.element.querySelector('.node-status');
+                    statusElement.className = 'node-status running';
+                    
+                    // Add execution indicator
+                    const indicator = document.createElement('div');
+                    indicator.className = 'execution-indicator';
+                    indicator.innerHTML = '<i class="bi bi-play-fill"></i>';
+                    node.element.appendChild(indicator);
+                    
+                    setTimeout(() => {
+                        statusElement.className = 'node-status idle';
+                        indicator.remove();
+                    }, 2000);
+                }, Math.random() * 1000);
+            });
+        }
+        
+        hasCycles() {
+            // Simple cycle detection algorithm
+            const visited = new Set();
+            const recursionStack = new Set();
+            
+            const dfs = (nodeId) => {
+                if (recursionStack.has(nodeId)) return true;
+                if (visited.has(nodeId)) return false;
+                
+                visited.add(nodeId);
+                recursionStack.add(nodeId);
+                
+                const connections = Array.from(this.connections.values())
+                    .filter(conn => conn.from === nodeId);
+                
+                for (const conn of connections) {
+                    if (dfs(conn.to)) return true;
+                }
+                
+                recursionStack.delete(nodeId);
+                return false;
+            };
+            
+            for (const nodeId of this.nodes.keys()) {
+                if (dfs(nodeId)) return true;
+            }
+            
+            return false;
+        }
+        
+        showNotification(message, type) {
+            // Create and show toast notification
+            const toast = document.createElement('div');
+            toast.className = `toast align-items-center text-white bg-${type === 'error' ? 'danger' : type === 'warning' ? 'warning' : type === 'success' ? 'success' : 'primary'} border-0`;
+            toast.innerHTML = `
+                <div class="d-flex">
+                    <div class="toast-body">${message}</div>
+                    <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast"></button>
+                </div>
+            `;
+            
+            document.getElementById('toast-container').appendChild(toast);
+            const bsToast = new bootstrap.Toast(toast);
+            bsToast.show();
+            
+            toast.addEventListener('hidden.bs.toast', () => {
+                toast.remove();
+            });
+        }
+        
+        handleCanvasClick(e) {
+            if (e.target === this.canvas) {
+                this.deselectAll();
+            }
+        }
+        
+        handleMouseMove(e) {
+            if (this.connecting) {
+                const rect = this.canvas.getBoundingClientRect();
+                const x = e.clientX - rect.left;
+                const y = e.clientY - rect.top;
+                
+                this.updateConnectionPreview(this.connectionStartPos.x, this.connectionStartPos.y, x, y);
+            }
+        }
+        
+        handleMouseDown(e) {
+            // Handle node dragging
+        }
+        
+        handleMouseUp(e) {
+            if (this.connecting) {
+                this.connecting = false;
+                this.connectionPreview.style.display = 'none';
+            }
+        }
+        
+        handleKeyDown(e) {
+            if (e.key === 'Delete' && this.selectedNode) {
+                this.deleteNode(this.selectedNode);
+            }
+        }
+        
+        updateConnectionPreview(x1, y1, x2, y2) {
+            const path = this.createConnectionPath(x1, y1, x2, y2);
+            this.connectionPreview.querySelector('.connection-preview-path').setAttribute('d', path);
+        }
+        
+        createConnectionPath(x1, y1, x2, y2) {
+            const dx = x2 - x1;
+            const dy = y2 - y1;
+            const cx1 = x1 + dx * 0.5;
+            const cy1 = y1;
+            const cx2 = x2 - dx * 0.5;
+            const cy2 = y2;
+            
+            return `M ${x1} ${y1} C ${cx1} ${cy1}, ${cx2} ${cy2}, ${x2} ${y2}`;
+        }
+        
+        deselectAll() {
+            if (this.selectedNode) {
+                this.nodes.get(this.selectedNode).element.classList.remove('selected');
+                this.selectedNode = null;
+                document.getElementById('node-properties').style.display = 'none';
+            }
+        }
+        
+        deleteNode(nodeId) {
+            const node = this.nodes.get(nodeId);
+            if (node) {
+                node.element.remove();
+                this.nodes.delete(nodeId);
+                
+                // Remove connections
+                const connectionsToRemove = [];
+                this.connections.forEach((conn, connId) => {
+                    if (conn.from === nodeId || conn.to === nodeId) {
+                        connectionsToRemove.push(connId);
+                    }
+                });
+                
+                connectionsToRemove.forEach(connId => {
+                    this.connections.delete(connId);
+                });
+                
+                this.updateStats();
+                this.deselectAll();
+            }
+        }
+        
+        zoomIn() {
+            this.zoom = Math.min(this.zoom * 1.2, 3);
+            this.applyTransform();
+        }
+        
+        zoomOut() {
+            this.zoom = Math.max(this.zoom / 1.2, 0.1);
+            this.applyTransform();
+        }
+        
+        zoomToFit() {
+            // Calculate bounds of all nodes
+            let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+            
+            this.nodes.forEach(node => {
+                minX = Math.min(minX, node.x);
+                minY = Math.min(minY, node.y);
+                maxX = Math.max(maxX, node.x + 200); // Approximate node width
+                maxY = Math.max(maxY, node.y + 100); // Approximate node height
+            });
+            
+            if (this.nodes.size > 0) {
+                const width = maxX - minX;
+                const height = maxY - minY;
+                const canvasRect = this.canvas.getBoundingClientRect();
+                
+                const scaleX = canvasRect.width / width;
+                const scaleY = canvasRect.height / height;
+                this.zoom = Math.min(scaleX, scaleY, 1) * 0.8;
+                
+                this.panX = (canvasRect.width - width * this.zoom) / 2 - minX * this.zoom;
+                this.panY = (canvasRect.height - height * this.zoom) / 2 - minY * this.zoom;
+                
+                this.applyTransform();
+            }
+        }
+        
+        applyTransform() {
+            this.canvas.style.transform = `scale(${this.zoom}) translate(${this.panX}px, ${this.panY}px)`;
+        }
+        
+        editNodeProperties(nodeId) {
+            // Show node properties modal
+            const modal = new bootstrap.Modal(document.getElementById('nodePropertiesModal'));
+            modal.show();
+        }
+    }
+    
+    // Initialize workflow builder
+    let workflowBuilder;
+    document.addEventListener('DOMContentLoaded', function() {
+        workflowBuilder = new WorkflowBuilder();
+    });
+</script>
+{% endblock %}

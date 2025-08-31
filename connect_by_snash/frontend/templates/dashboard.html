@@ -1,0 +1,740 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard - Connect by Snash{% endblock %}
+
+{% block extra_head %}
+<style>
+    .dashboard-header {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+        padding: 2rem 0;
+        margin-bottom: 2rem;
+        border-radius: 0 0 20px 20px;
+    }
+    
+    .stat-card {
+        background: white;
+        border-radius: 15px;
+        padding: 1.5rem;
+        box-shadow: 0 5px 15px rgba(0, 0, 0, 0.08);
+        border: 1px solid rgba(0, 0, 0, 0.05);
+        transition: all 0.3s ease;
+        height: 100%;
+    }
+    
+    .stat-card:hover {
+        transform: translateY(-5px);
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.15);
+    }
+    
+    [data-bs-theme="dark"] .stat-card {
+        background: var(--bs-dark);
+        border-color: rgba(255, 255, 255, 0.1);
+    }
+    
+    .stat-icon {
+        width: 60px;
+        height: 60px;
+        border-radius: 15px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.5rem;
+        margin-bottom: 1rem;
+    }
+    
+    .stat-value {
+        font-size: 2.5rem;
+        font-weight: 700;
+        line-height: 1;
+        margin-bottom: 0.5rem;
+    }
+    
+    .stat-label {
+        color: #6c757d;
+        font-size: 0.9rem;
+        font-weight: 500;
+    }
+    
+    .stat-trend {
+        font-size: 0.8rem;
+        font-weight: 600;
+    }
+    
+    .stat-trend.up {
+        color: #28a745;
+    }
+    
+    .stat-trend.down {
+        color: #dc3545;
+    }
+    
+    .activity-item {
+        padding: 1rem;
+        border-bottom: 1px solid rgba(0, 0, 0, 0.1);
+        transition: background-color 0.2s ease;
+    }
+    
+    .activity-item:hover {
+        background-color: rgba(0, 0, 0, 0.02);
+    }
+    
+    .activity-item:last-child {
+        border-bottom: none;
+    }
+    
+    [data-bs-theme="dark"] .activity-item {
+        border-bottom-color: rgba(255, 255, 255, 0.1);
+    }
+    
+    [data-bs-theme="dark"] .activity-item:hover {
+        background-color: rgba(255, 255, 255, 0.05);
+    }
+    
+    .activity-icon {
+        width: 40px;
+        height: 40px;
+        border-radius: 10px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1rem;
+    }
+    
+    .quick-action-btn {
+        background: white;
+        border: 2px solid #e9ecef;
+        border-radius: 15px;
+        padding: 1.5rem;
+        text-decoration: none;
+        color: inherit;
+        transition: all 0.3s ease;
+        display: block;
+        height: 100%;
+    }
+    
+    .quick-action-btn:hover {
+        border-color: #667eea;
+        transform: translateY(-3px);
+        box-shadow: 0 10px 30px rgba(102, 126, 234, 0.2);
+        color: #667eea;
+    }
+    
+    [data-bs-theme="dark"] .quick-action-btn {
+        background: var(--bs-dark);
+        border-color: rgba(255, 255, 255, 0.1);
+        color: white;
+    }
+    
+    .chart-container {
+        position: relative;
+        height: 300px;
+    }
+    
+    .status-indicator {
+        width: 12px;
+        height: 12px;
+        border-radius: 50%;
+        display: inline-block;
+        margin-right: 0.5rem;
+    }
+    
+    .status-online {
+        background-color: #28a745;
+        box-shadow: 0 0 0 3px rgba(40, 167, 69, 0.2);
+    }
+    
+    .status-warning {
+        background-color: #ffc107;
+        box-shadow: 0 0 0 3px rgba(255, 193, 7, 0.2);
+    }
+    
+    .status-offline {
+        background-color: #dc3545;
+        box-shadow: 0 0 0 3px rgba(220, 53, 69, 0.2);
+    }
+    
+    .workflow-item {
+        background: white;
+        border-radius: 10px;
+        padding: 1rem;
+        margin-bottom: 1rem;
+        border: 1px solid rgba(0, 0, 0, 0.05);
+        transition: all 0.2s ease;
+    }
+    
+    .workflow-item:hover {
+        box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
+    }
+    
+    [data-bs-theme="dark"] .workflow-item {
+        background: var(--bs-dark);
+        border-color: rgba(255, 255, 255, 0.1);
+    }
+    
+    .progress-ring {
+        transform: rotate(-90deg);
+    }
+    
+    .progress-ring-circle {
+        transition: stroke-dashoffset 0.35s;
+        transform-origin: 50% 50%;
+    }
+    
+    .welcome-banner {
+        background: linear-gradient(135deg, rgba(102, 126, 234, 0.1) 0%, rgba(118, 75, 162, 0.1) 100%);
+        border: 1px solid rgba(102, 126, 234, 0.2);
+        border-radius: 15px;
+        padding: 1.5rem;
+        margin-bottom: 2rem;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<!-- Dashboard Header -->
+<div class="dashboard-header">
+    <div class="container">
+        <div class="row align-items-center">
+            <div class="col-md-8">
+                <h1 class="display-6 fw-bold mb-2">Welcome back, {{ current_user.username }}!</h1>
+                <p class="lead mb-0 opacity-90">
+                    Here's what's happening with your Connect by Snash platform today.
+                </p>
+            </div>
+            <div class="col-md-4 text-md-end">
+                <div class="d-flex align-items-center justify-content-md-end">
+                    <div class="me-3">
+                        <small class="opacity-75">Last login:</small><br>
+                        <strong>{{ moment().format('MMM DD, YYYY HH:mm') }}</strong>
+                    </div>
+                    <div class="status-indicator status-online"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="container">
+    <!-- Welcome Banner -->
+    <div class="welcome-banner">
+        <div class="row align-items-center">
+            <div class="col-md-8">
+                <h5 class="fw-bold mb-2">
+                    <i class="bi bi-lightbulb text-warning me-2"></i>
+                    Getting Started with Connect by Snash
+                </h5>
+                <p class="mb-0 text-muted">
+                    Create your first workflow, deploy intelligent agents, or explore our comprehensive documentation.
+                </p>
+            </div>
+            <div class="col-md-4 text-md-end">
+                <a href="{{ url_for('workflows.create') }}" class="btn btn-primary">
+                    <i class="bi bi-plus-circle me-2"></i>
+                    Create Workflow
+                </a>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Statistics Cards -->
+    <div class="row g-4 mb-4">
+        <div class="col-lg-3 col-md-6">
+            <div class="stat-card">
+                <div class="stat-icon bg-primary bg-opacity-10 text-primary">
+                    <i class="bi bi-diagram-3"></i>
+                </div>
+                <div class="stat-value text-primary" id="active-workflows">12</div>
+                <div class="stat-label">Active Workflows</div>
+                <div class="stat-trend up">
+                    <i class="bi bi-arrow-up"></i> +3 this week
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-lg-3 col-md-6">
+            <div class="stat-card">
+                <div class="stat-icon bg-success bg-opacity-10 text-success">
+                    <i class="bi bi-cpu"></i>
+                </div>
+                <div class="stat-value text-success" id="active-agents">8</div>
+                <div class="stat-label">Active Agents</div>
+                <div class="stat-trend up">
+                    <i class="bi bi-arrow-up"></i> +2 today
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-lg-3 col-md-6">
+            <div class="stat-card">
+                <div class="stat-icon bg-info bg-opacity-10 text-info">
+                    <i class="bi bi-play-circle"></i>
+                </div>
+                <div class="stat-value text-info" id="executions-today">247</div>
+                <div class="stat-label">Executions Today</div>
+                <div class="stat-trend up">
+                    <i class="bi bi-arrow-up"></i> +18%
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-lg-3 col-md-6">
+            <div class="stat-card">
+                <div class="stat-icon bg-warning bg-opacity-10 text-warning">
+                    <i class="bi bi-speedometer2"></i>
+                </div>
+                <div class="stat-value text-warning" id="avg-response-time">1.2s</div>
+                <div class="stat-label">Avg Response Time</div>
+                <div class="stat-trend down">
+                    <i class="bi bi-arrow-down"></i> -0.3s improved
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Main Content Row -->
+    <div class="row g-4">
+        <!-- Left Column -->
+        <div class="col-lg-8">
+            <!-- Performance Chart -->
+            <div class="stat-card mb-4">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h5 class="fw-bold mb-0">
+                        <i class="bi bi-graph-up me-2"></i>
+                        Performance Overview
+                    </h5>
+                    <div class="btn-group" role="group">
+                        <input type="radio" class="btn-check" name="timeRange" id="range24h" checked>
+                        <label class="btn btn-outline-primary btn-sm" for="range24h">24h</label>
+                        
+                        <input type="radio" class="btn-check" name="timeRange" id="range7d">
+                        <label class="btn btn-outline-primary btn-sm" for="range7d">7d</label>
+                        
+                        <input type="radio" class="btn-check" name="timeRange" id="range30d">
+                        <label class="btn btn-outline-primary btn-sm" for="range30d">30d</label>
+                    </div>
+                </div>
+                <div class="chart-container">
+                    <canvas id="performanceChart"></canvas>
+                </div>
+            </div>
+            
+            <!-- Recent Workflows -->
+            <div class="stat-card">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h5 class="fw-bold mb-0">
+                        <i class="bi bi-clock-history me-2"></i>
+                        Recent Workflows
+                    </h5>
+                    <a href="{{ url_for('workflows.list') }}" class="btn btn-outline-primary btn-sm">
+                        View All
+                    </a>
+                </div>
+                
+                <div id="recent-workflows">
+                    <!-- Workflow items will be loaded here -->
+                    <div class="workflow-item">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <div class="d-flex align-items-center">
+                                <div class="status-indicator status-online me-3"></div>
+                                <div>
+                                    <h6 class="mb-1">Customer Data Processing</h6>
+                                    <small class="text-muted">Last run: 2 minutes ago</small>
+                                </div>
+                            </div>
+                            <div class="text-end">
+                                <span class="badge bg-success">Running</span>
+                                <div class="mt-1">
+                                    <small class="text-muted">98% success rate</small>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="workflow-item">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <div class="d-flex align-items-center">
+                                <div class="status-indicator status-warning me-3"></div>
+                                <div>
+                                    <h6 class="mb-1">Email Campaign Automation</h6>
+                                    <small class="text-muted">Last run: 15 minutes ago</small>
+                                </div>
+                            </div>
+                            <div class="text-end">
+                                <span class="badge bg-warning">Paused</span>
+                                <div class="mt-1">
+                                    <small class="text-muted">85% success rate</small>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="workflow-item">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <div class="d-flex align-items-center">
+                                <div class="status-indicator status-online me-3"></div>
+                                <div>
+                                    <h6 class="mb-1">Report Generation</h6>
+                                    <small class="text-muted">Last run: 1 hour ago</small>
+                                </div>
+                            </div>
+                            <div class="text-end">
+                                <span class="badge bg-success">Completed</span>
+                                <div class="mt-1">
+                                    <small class="text-muted">100% success rate</small>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Right Column -->
+        <div class="col-lg-4">
+            <!-- Quick Actions -->
+            <div class="stat-card mb-4">
+                <h5 class="fw-bold mb-3">
+                    <i class="bi bi-lightning me-2"></i>
+                    Quick Actions
+                </h5>
+                
+                <div class="row g-3">
+                    <div class="col-6">
+                        <a href="{{ url_for('workflows.create') }}" class="quick-action-btn text-center">
+                            <i class="bi bi-plus-circle display-6 text-primary mb-2"></i>
+                            <div class="fw-bold">New Workflow</div>
+                            <small class="text-muted">Create workflow</small>
+                        </a>
+                    </div>
+                    
+                    <div class="col-6">
+                        <a href="{{ url_for('agents.create') }}" class="quick-action-btn text-center">
+                            <i class="bi bi-robot display-6 text-success mb-2"></i>
+                            <div class="fw-bold">Deploy Agent</div>
+                            <small class="text-muted">Add new agent</small>
+                        </a>
+                    </div>
+                    
+                    <div class="col-6">
+                        <a href="{{ url_for('workflows.builder') }}" class="quick-action-btn text-center">
+                            <i class="bi bi-diagram-3 display-6 text-info mb-2"></i>
+                            <div class="fw-bold">Workflow Builder</div>
+                            <small class="text-muted">Visual editor</small>
+                        </a>
+                    </div>
+                    
+                    <div class="col-6">
+                        <a href="#" class="quick-action-btn text-center" data-bs-toggle="modal" data-bs-target="#systemHealthModal">
+                            <i class="bi bi-heart-pulse display-6 text-warning mb-2"></i>
+                            <div class="fw-bold">System Health</div>
+                            <small class="text-muted">Check status</small>
+                        </a>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- System Status -->
+            <div class="stat-card mb-4">
+                <h5 class="fw-bold mb-3">
+                    <i class="bi bi-shield-check me-2"></i>
+                    System Status
+                </h5>
+                
+                <div class="mb-3">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span>API Gateway</span>
+                        <span class="badge bg-success">Healthy</span>
+                    </div>
+                    <div class="progress" style="height: 4px;">
+                        <div class="progress-bar bg-success" style="width: 98%"></div>
+                    </div>
+                </div>
+                
+                <div class="mb-3">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span>Database</span>
+                        <span class="badge bg-success">Healthy</span>
+                    </div>
+                    <div class="progress" style="height: 4px;">
+                        <div class="progress-bar bg-success" style="width: 95%"></div>
+                    </div>
+                </div>
+                
+                <div class="mb-3">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span>Message Queue</span>
+                        <span class="badge bg-warning">Warning</span>
+                    </div>
+                    <div class="progress" style="height: 4px;">
+                        <div class="progress-bar bg-warning" style="width: 78%"></div>
+                    </div>
+                </div>
+                
+                <div class="mb-0">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span>Storage</span>
+                        <span class="badge bg-success">Healthy</span>
+                    </div>
+                    <div class="progress" style="height: 4px;">
+                        <div class="progress-bar bg-success" style="width: 92%"></div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Recent Activity -->
+            <div class="stat-card">
+                <h5 class="fw-bold mb-3">
+                    <i class="bi bi-activity me-2"></i>
+                    Recent Activity
+                </h5>
+                
+                <div id="recent-activity">
+                    <div class="activity-item">
+                        <div class="d-flex align-items-center">
+                            <div class="activity-icon bg-success bg-opacity-10 text-success me-3">
+                                <i class="bi bi-check-circle"></i>
+                            </div>
+                            <div class="flex-grow-1">
+                                <div class="fw-bold">Workflow Completed</div>
+                                <small class="text-muted">Customer Data Processing finished successfully</small>
+                                <div class="text-muted" style="font-size: 0.75rem;">2 minutes ago</div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="activity-item">
+                        <div class="d-flex align-items-center">
+                            <div class="activity-icon bg-primary bg-opacity-10 text-primary me-3">
+                                <i class="bi bi-robot"></i>
+                            </div>
+                            <div class="flex-grow-1">
+                                <div class="fw-bold">Agent Deployed</div>
+                                <small class="text-muted">New sentiment analysis agent is now active</small>
+                                <div class="text-muted" style="font-size: 0.75rem;">15 minutes ago</div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="activity-item">
+                        <div class="d-flex align-items-center">
+                            <div class="activity-icon bg-warning bg-opacity-10 text-warning me-3">
+                                <i class="bi bi-exclamation-triangle"></i>
+                            </div>
+                            <div class="flex-grow-1">
+                                <div class="fw-bold">Performance Alert</div>
+                                <small class="text-muted">Message queue latency increased</small>
+                                <div class="text-muted" style="font-size: 0.75rem;">1 hour ago</div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="activity-item">
+                        <div class="d-flex align-items-center">
+                            <div class="activity-icon bg-info bg-opacity-10 text-info me-3">
+                                <i class="bi bi-person-plus"></i>
+                            </div>
+                            <div class="flex-grow-1">
+                                <div class="fw-bold">User Joined</div>
+                                <small class="text-muted">New team member added to workspace</small>
+                                <div class="text-muted" style="font-size: 0.75rem;">2 hours ago</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- System Health Modal -->
+<div class="modal fade" id="systemHealthModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">
+                    <i class="bi bi-heart-pulse me-2"></i>
+                    System Health Dashboard
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="row g-4">
+                    <div class="col-md-6">
+                        <div class="text-center">
+                            <div class="position-relative d-inline-block">
+                                <svg width="120" height="120" class="progress-ring">
+                                    <circle cx="60" cy="60" r="50" stroke="#e9ecef" stroke-width="8" fill="transparent"></circle>
+                                    <circle cx="60" cy="60" r="50" stroke="#28a745" stroke-width="8" fill="transparent" 
+                                            stroke-dasharray="314" stroke-dashoffset="31" class="progress-ring-circle"></circle>
+                                </svg>
+                                <div class="position-absolute top-50 start-50 translate-middle">
+                                    <div class="h3 fw-bold text-success mb-0">90%</div>
+                                    <small class="text-muted">Overall Health</small>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="col-md-6">
+                        <div class="mb-3">
+                            <div class="d-flex justify-content-between mb-1">
+                                <span>CPU Usage</span>
+                                <span class="text-success">45%</span>
+                            </div>
+                            <div class="progress">
+                                <div class="progress-bar bg-success" style="width: 45%"></div>
+                            </div>
+                        </div>
+                        
+                        <div class="mb-3">
+                            <div class="d-flex justify-content-between mb-1">
+                                <span>Memory Usage</span>
+                                <span class="text-warning">72%</span>
+                            </div>
+                            <div class="progress">
+                                <div class="progress-bar bg-warning" style="width: 72%"></div>
+                            </div>
+                        </div>
+                        
+                        <div class="mb-3">
+                            <div class="d-flex justify-content-between mb-1">
+                                <span>Disk Usage</span>
+                                <span class="text-success">38%</span>
+                            </div>
+                            <div class="progress">
+                                <div class="progress-bar bg-success" style="width: 38%"></div>
+                            </div>
+                        </div>
+                        
+                        <div class="mb-0">
+                            <div class="d-flex justify-content-between mb-1">
+                                <span>Network I/O</span>
+                                <span class="text-info">23%</span>
+                            </div>
+                            <div class="progress">
+                                <div class="progress-bar bg-info" style="width: 23%"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                <button type="button" class="btn btn-primary">View Detailed Metrics</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        // Initialize performance chart
+        const ctx = document.getElementById('performanceChart').getContext('2d');
+        const performanceChart = new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: ['00:00', '04:00', '08:00', '12:00', '16:00', '20:00', '24:00'],
+                datasets: [{
+                    label: 'Workflow Executions',
+                    data: [12, 19, 25, 35, 28, 42, 38],
+                    borderColor: '#667eea',
+                    backgroundColor: 'rgba(102, 126, 234, 0.1)',
+                    tension: 0.4,
+                    fill: true
+                }, {
+                    label: 'Response Time (ms)',
+                    data: [800, 950, 1200, 1100, 900, 1300, 1000],
+                    borderColor: '#764ba2',
+                    backgroundColor: 'rgba(118, 75, 162, 0.1)',
+                    tension: 0.4,
+                    fill: true,
+                    yAxisID: 'y1'
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        position: 'top',
+                    }
+                },
+                scales: {
+                    y: {
+                        type: 'linear',
+                        display: true,
+                        position: 'left',
+                        title: {
+                            display: true,
+                            text: 'Executions'
+                        }
+                    },
+                    y1: {
+                        type: 'linear',
+                        display: true,
+                        position: 'right',
+                        title: {
+                            display: true,
+                            text: 'Response Time (ms)'
+                        },
+                        grid: {
+                            drawOnChartArea: false,
+                        },
+                    }
+                }
+            }
+        });
+        
+        // Real-time data updates
+        function updateDashboardData() {
+            // Simulate real-time updates
+            const stats = {
+                workflows: Math.floor(Math.random() * 5) + 10,
+                agents: Math.floor(Math.random() * 3) + 6,
+                executions: Math.floor(Math.random() * 50) + 200,
+                responseTime: (Math.random() * 0.5 + 0.8).toFixed(1)
+            };
+            
+            document.getElementById('active-workflows').textContent = stats.workflows;
+            document.getElementById('active-agents').textContent = stats.agents;
+            document.getElementById('executions-today').textContent = stats.executions;
+            document.getElementById('avg-response-time').textContent = stats.responseTime + 's';
+        }
+        
+        // Update every 30 seconds
+        setInterval(updateDashboardData, 30000);
+        
+        // WebSocket connection for real-time updates
+        if (typeof io !== 'undefined') {
+            const socket = io();
+            
+            socket.on('workflow_status', function(data) {
+                console.log('Workflow status update:', data);
+                // Update workflow status in real-time
+            });
+            
+            socket.on('system_metrics', function(data) {
+                console.log('System metrics update:', data);
+                // Update system metrics
+            });
+            
+            socket.on('activity_update', function(data) {
+                console.log('Activity update:', data);
+                // Add new activity to the feed
+            });
+        }
+        
+        // Time range selector for chart
+        document.querySelectorAll('input[name="timeRange"]').forEach(radio => {
+            radio.addEventListener('change', function() {
+                // Update chart data based on selected time range
+                console.log('Time range changed to:', this.id);
+            });
+        });
+    });
+</script>
+{% endblock %}
